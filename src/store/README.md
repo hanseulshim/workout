@@ -1,5 +1,7 @@
 # store
 
+## Overview
+
 Client-side Zustand state store for managing an active workout session, including exercises, sets, personal record detection, weight unit conversion, superset grouping, workout pause tracking, and rest timer state.
 
 ## Interface
@@ -28,9 +30,12 @@ Client-side Zustand state store for managing an active workout session, includin
 
 - **Set completion validation** `[workout-store.ts:isSetValid]`, `[workout-store.ts:toggleSetComplete]`: Transitioning a set to `completed: true` returns `false` without mutating state unless the set satisfies its exercise `logType` requirements (`weight >= 0` and `reps > 0` for `weight_reps` / `weighted_bodyweight`; `reps > 0` for `bodyweight_reps` / `assisted_bodyweight`; `durationSeconds > 0` for `duration`).
 - **Sequential 1-based set numbering** `[workout-store.ts:addSet]`, `[workout-store.ts:removeSet]`: Appending a set assigns `setNumber = sets.length + 1` (inheriting values from the previous set with `completed: false`); removing a set renumbers remaining sets contiguously from `1`.
-- **Monotonic PR updates** `[workout-store.ts:toggleSetComplete]`: Completing a set updates `bestWeight`, `bestReps`, or `bestDuration` and sets `newPr` only when the prior best is `null` or strictly beaten (`>`). Uncompleting a set does not revert `best*` or `newPr`.
+- **Monotonic PR updates** `[workout-store.ts:toggleSetComplete]`: Completing a set updates the matching best value and sets `newPr` only when the prior best is `null` or strictly beaten (`>`). `bestWeight` is used for `weight_reps` and `weighted_bodyweight`, and `newPr.value` is `"<formatWeight> <unit>"`. `bestReps` is used for `bodyweight_reps` (`"<n> reps"`). `bestDuration` is used for `duration` (`"<n>s"`). `assisted_bodyweight` never produces a PR. Uncompleting a set does not revert `best*` or `newPr`.
+- **No-op without an active workout** `[workout-store.ts:useWorkoutStore]`: Exercise, set, and session actions leave `activeWorkout` as `null` when no workout is active. `toggleSetComplete` returns `false` when the workout, exercise, or set is missing.
+- **Reorder filtering** `[workout-store.ts:reorderExercises]`: The new exercise list is built only from `orderedIds`. Unknown IDs are skipped, and exercises missing from `orderedIds` are dropped.
+- **Weight unit conversion** `[workout-store.ts:convertWeightUnit]`, `[workout-store.ts:convertWeightValue]`, `[workout-store.ts:formatWeight]`: `convertWeightUnit` sets `defaultWeightUnit` and rewrites every set's `weightUnit`. Weights are multiplied by `0.453592` (to kg) or `2.20462` (to lbs) and formatted to at most 2 decimals with trailing zeros trimmed. Empty or non-numeric weights are left unchanged. The conversion does not check the current unit, so calling it with the unit already in use still multiplies the values.
 - **Idempotent pause/resume accumulation** `[workout-store.ts:pauseWorkout]`, `[workout-store.ts:resumeWorkout]`: `pauseWorkout` is a no-op if already paused; `resumeWorkout` is a no-op if not paused and adds `Date.now() - pausedAt` to `totalPausedMs` while clearing `pausedAt`.
-- **Rest timer bounds and pause toggling** `[workout-store.ts:startRestTimer]`, `[workout-store.ts:pauseRestTimer]`, `[workout-store.ts:getRemainingSeconds]`: `startRestTimer` only activates when `seconds > 0` (default `90`); `pauseRestTimer` is a no-op when inactive and toggles between storing frozen remaining `seconds` (`endsAt: null`) and scheduling a new `endsAt`.
+- **Rest timer bounds and pause toggling** `[workout-store.ts:startRestTimer]`, `[workout-store.ts:pauseRestTimer]`, `[workout-store.ts:getRemainingSeconds]`: `startRestTimer` activates only when `seconds > 0` (default `90`). Otherwise it resets the timer to inactive with `seconds: 0`. `stopRestTimer` resets the timer to inactive with `seconds: 90`; `pauseRestTimer` is a no-op when inactive and toggles between storing frozen remaining `seconds` (`endsAt: null`) and scheduling a new `endsAt`.
 - **Superset merge and dissolution** `[workout-store.ts:linkSuperset]`, `[workout-store.ts:unlinkSuperset]`: Linking two exercises merges their existing superset groups under one `supersetId`. Unlinking an exercise from a superset of 2 or fewer exercises clears `supersetId` on all members so single-exercise supersets cannot remain.
 - **Session reset preservation** `[workout-store.ts:endWorkout]`: Ending a workout resets `activeWorkout`, `restTimer`, `newPr`, `workoutPaused`, `totalPausedMs`, and `pausedAt`, while preserving `defaultWeightUnit`.
 - **Persistence migration (v2)** `[workout-store.ts:useWorkoutStore]`: Hydrated state migration defaults `workoutPaused` to `false` and `totalPausedMs` to `0`, and clears `pausedAt` to `null` whenever `workoutPaused` is `false`.
@@ -45,5 +50,6 @@ Client-side Zustand state store for managing an active workout session, includin
 ## Verification
 
 ```bash
+bun test src/store
 npm run lint && npm run build
 ```

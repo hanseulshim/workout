@@ -20,5 +20,8 @@ App Router segment `/import` providing a tabbed import experience for Hevy CSV w
 ## Verification
 
 ```bash
+bun test
 npm run lint && npm run build
 ```
+
+`bun test` runs the repository unit suite (no tests live under `src/app`); `npm run lint && npm run build` type-checks and compiles these routes.

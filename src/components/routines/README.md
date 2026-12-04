@@ -31,12 +31,13 @@ Routine authoring, scheduling, JSON import/export, deletion, volume visualizatio
 
 - `[routine-builder-save.ts:saveRoutine]` — Mutates Supabase `routines` (`insert` or `update`) and `routine_exercises` (`delete`, `insert`, and rollback `insert`). Logs restore errors via `console.error`.
 - `[routine-builder.tsx:RoutineBuilder]` — Calls `saveRoutine`, emits `toast.info`/`toast.error`/`toast.success`, and navigates via `router.push`.
-- `[json-routine-importer.tsx:JsonRoutineImporter]` — Queries Supabase `routines` when `routine_id` is present, calls `saveRoutine`, writes `AI_PROMPT` to `navigator.clipboard.writeText`, uses `setTimeout` for copy confirmation, emits `toast.error`/`toast.success`, and navigates via `router.push(`/routines/${id}`)`.
-- `[routine-delete-button.tsx:RoutineDeleteButton]` — Deletes from Supabase `routines`, emits `toast.error`/`toast.success`, and navigates via `router.push("/routines")`.
+- `[json-routine-importer.tsx:JsonRoutineImporter]` — Queries Supabase `routines` when `routine_id` is present, calls `saveRoutine`, awaits `navigator.clipboard.writeText(AI_PROMPT)` (emitting `toast.error("Failed to copy prompt")` if it rejects), uses `setTimeout` for a 2-second copy confirmation, emits `toast.error`/`toast.success`, and navigates via `router.push(`/routines/${id}`)`.
+- `[routine-delete-button.tsx:RoutineDeleteButton]` — Deletes from Supabase `routines`, emits `toast.error`/`toast.success`, and navigates via `router.push("/routines")` followed by `router.refresh()`.
 - `[routine-export-button.tsx:RoutineExportButton]` — Triggers browser JSON file download via `downloadJSON` and emits `toast.success`/`toast.error`.
 
 ## Verification
 
 ```bash
+bun test
 npm run lint && npm run build
 ```

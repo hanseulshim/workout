@@ -5,9 +5,10 @@ App Router segment `/history/[id]` for inspecting a completed workout session, v
 ## Interface
 
 - `[page.tsx:metadata]` — Static Next.js metadata (`{ title: "Workout Detail | Workout" }`).
-- `[page.tsx:WorkoutDetailPage]` — Async Server Component receiving `{ params: Promise<{ id: string }> }`; displays session header, date badge, `WorkoutDurationEditor`, total volume badge, sets grouped by exercise (adapting columns to `log_type`), and optional session notes.
-- `[workout-duration-editor.tsx:WorkoutDurationEditor]` — Client Component (`{ sessionId, startedAt, finishedAt, initialDurationMin }`) allowing inline duration editing in minutes with keyboard shortcuts (`Enter` to save, `Escape` to cancel).
+- `[page.tsx:WorkoutDetailPage]` — Async Server Component receiving `{ params: Promise<{ id: string }> }`; displays session header (back link to `/history`), date badge, `WorkoutDurationEditor`, total volume badge, sets grouped by exercise (adapting columns to `log_type`), and optional session notes.
+- `[workout-duration-editor.tsx:WorkoutDurationEditor]` — Client Component (`{ sessionId, startedAt, initialDurationMin }`) allowing inline duration editing in minutes with keyboard shortcuts (`Enter` to save, `Escape` to cancel).
 - `[actions.ts:updateWorkoutFinishedAt]` — Server Action `(sessionId: string, finishedAt: string)` updating `workout_sessions.finished_at` for the authenticated user and revalidating `/history/${sessionId}`.
+- `[loading.tsx:WorkoutDetailLoading]` — Route loading skeleton mimicking the header, badge row, and three exercise set-table cards.
 - `[error.tsx:WorkoutDetailError]` — Client error boundary rendering `ErrorView` with heading `"Failed to load workout"`.
 
 ## Invariants
@@ -26,5 +27,8 @@ App Router segment `/history/[id]` for inspecting a completed workout session, v
 ## Verification
 
 ```bash
+bun test
 npm run lint && npm run build
 ```
+
+`bun test` runs the repository unit suite (no tests live under `src/app`); `npm run lint && npm run build` type-checks and compiles these routes.

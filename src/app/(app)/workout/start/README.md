@@ -23,5 +23,8 @@ App Router segment `/workout/start` for selecting a routine (or starting an ad-h
 ## Verification
 
 ```bash
+bun test
 npm run lint && npm run build
 ```
+
+`bun test` runs the repository unit suite (no tests live under `src/app`); `npm run lint && npm run build` type-checks and compiles these routes.

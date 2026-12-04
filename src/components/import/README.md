@@ -22,6 +22,7 @@ Multi-phase Hevy CSV workout history importer supporting CSV parsing, exercise n
 - `[hevy-import-utils.ts:buildRoutineExerciseRows]` — Assigns a shared `crypto.randomUUID()` `superset_id` only when a Hevy `superset_id` group contains more than one distinct exercise; sorts sets per exercise by `set_index` ascending.
 - `[hevy-import-client.tsx:HevyImportClient]` — Creates exercises and routines before importing sessions so `workout_sessions.routine_id` can be linked immediately. Duplicate sessions (conflict on `user_id,started_at`) are skipped if they already have sets, repaired if they have 0 sets, and backfilled with `routine_id` when null. If `workout_sets` insert fails for a newly inserted session, the session is deleted (rolled back). If `routine_exercises` insert fails for a newly created routine, the routine is deleted (rolled back).
 - `[use-hevy-import-exercise-state.ts:useHevyImportExerciseState]` — Excluding an exercise clears any pending remap or active inline edit for that exercise.
+- `[hevy-import-exercise-mapping-card.tsx:HevyImportExerciseMappingCard]`, `[hevy-import-preview.tsx:HevyImportPreview]` — Icon-only controls carry `aria-label`s (expand/collapse with `aria-expanded`, rename, cancel rename, dismiss warnings); parse warnings use the `warning` theme token.
 
 ## Side Effects
 
@@ -33,5 +34,6 @@ Multi-phase Hevy CSV workout history importer supporting CSV parsing, exercise n
 ## Verification
 
 ```bash
+bun test   # includes hevy-import-utils.test.ts
 npm run lint && npm run build
 ```

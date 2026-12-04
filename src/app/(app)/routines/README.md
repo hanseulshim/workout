@@ -6,7 +6,7 @@ App Router segment `/routines` listing the user's workout routines sorted by rec
 
 - `[page.tsx:metadata]` — Static Next.js metadata (`{ title: "Routines | Workout" }`).
 - `[page.tsx:RoutinesPage]` — Async Server Component fetching user routines with exercise counts, sorting by most recent `last_used_at ?? updated_at`, and rendering `RoutineListWithFilter` alongside a link to `/routines/new`.
-- `[loading.tsx:RoutinesLoading]` — Route loading skeleton showing header and four routine card placeholders.
+- `[loading.tsx:RoutinesLoading]` — Route loading skeleton showing header and six routine card placeholders in a responsive grid (`sm:grid-cols-2 lg:grid-cols-3`).
 - `[error.tsx:RoutinesError]` — Client error boundary rendering `ErrorView` with heading `"Failed to load routines"`.
 - Subdirectories:
   - [`./[id]/README.md`](./[id]/README.md) — Routine detail view, volume chart, session history, and exercise targets (`/routines/[id]`), with child [`./[id]/edit/README.md`](./[id]/edit/README.md).
@@ -25,5 +25,8 @@ App Router segment `/routines` listing the user's workout routines sorted by rec
 ## Verification
 
 ```bash
+bun test
 npm run lint && npm run build
 ```
+
+`bun test` runs the repository unit suite (no tests live under `src/app`); `npm run lint && npm run build` type-checks and compiles these routes.

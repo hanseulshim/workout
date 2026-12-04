@@ -35,5 +35,5 @@ Application source tree for the Next.js App Router workout tracker, containing a
 ## Verification
 
 ```bash
-npm run lint && npm run build
+bun test && npm run lint && npm run build
 ```

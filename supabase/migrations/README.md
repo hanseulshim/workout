@@ -84,14 +84,16 @@ Ordered PostgreSQL/Supabase schema migrations (`001_initial_schema.sql` through 
 - `idx_workout_sessions_user_finished` on `workout_sessions(user_id, finished_at DESC)` (`[007_composite_indexes.sql:idx_workout_sessions_user_finished]`)
 - `idx_workout_sessions_user_routine_finished` on `workout_sessions(user_id, routine_id, finished_at DESC)` (`[007_composite_indexes.sql:idx_workout_sessions_user_routine_finished]`)
 - `workout_sets_session_id_idx` on `workout_sets(session_id)` (`[001_initial_schema.sql:workout_sets_session_id_idx]`)
-- `idx_workout_sets_session` on `workout_sets(session_id)` (`[007_composite_indexes.sql:idx_workout_sets_session]`)
+- ~~`idx_workout_sets_session` on `workout_sets(session_id)`~~ (`[007_composite_indexes.sql:idx_workout_sets_session]`): created in `007`, then removed by `drop index if exists public.idx_workout_sets_session` in `[011_harden_progress_rpcs_and_drop_dup_index.sql:idx_workout_sets_session]` as a duplicate of `workout_sets_session_id_idx`.
 - `workout_sets_exercise_id_idx` on `workout_sets(exercise_id)` (`[001_initial_schema.sql:workout_sets_exercise_id_idx]`)
 - `idx_workout_sets_exercise_completed` on `workout_sets(exercise_id, completed_at DESC)` (`[007_composite_indexes.sql:idx_workout_sets_exercise_completed]`)
 
 ### RPC Functions
 
-- **`public.get_user_exercises(p_user_id uuid)`** (`[009_progress_rpc.sql:get_user_exercises]`): `LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public`. Returns `TABLE (id uuid, name text, muscle_group muscle_group, category exercise_category)` for every distinct exercise (`DISTINCT ON (e.id)`) the user has logged across `workout_sets` joined to `workout_sessions` where `s.user_id = p_user_id`.
-- **`public.get_user_last_sets(p_user_id uuid)`** (`[009_progress_rpc.sql:get_user_last_sets]`): `LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public`. Returns `TABLE (exercise_id uuid, weight numeric, reps integer, duration_seconds integer, weight_unit weight_unit, log_type log_type)` containing the single most recent set per exercise (`DISTINCT ON (ws.exercise_id) ... ORDER BY ws.exercise_id, ws.completed_at DESC`) for `s.user_id = p_user_id`.
+Both functions are first created in `009_progress_rpc.sql` and redefined (`create or replace`) with identical signatures and return shapes in `011_harden_progress_rpcs_and_drop_dup_index.sql`; the `011` definitions are current.
+
+- **`public.get_user_exercises(p_user_id uuid)`** (`[009_progress_rpc.sql:get_user_exercises]`, `[011_harden_progress_rpcs_and_drop_dup_index.sql:get_user_exercises]`): `LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public`. Returns `TABLE (id uuid, name text, muscle_group muscle_group, category exercise_category)` for every distinct exercise (`DISTINCT ON (e.id) ... ORDER BY e.id`) the user has logged across `workout_sets` joined to `workout_sessions`, filtered by `s.user_id = auth.uid() and s.user_id = p_user_id` (in `009` the filter was only `s.user_id = p_user_id`).
+- **`public.get_user_last_sets(p_user_id uuid)`** (`[009_progress_rpc.sql:get_user_last_sets]`, `[011_harden_progress_rpcs_and_drop_dup_index.sql:get_user_last_sets]`): `LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public`. Returns `TABLE (exercise_id uuid, weight numeric, reps integer, duration_seconds integer, weight_unit weight_unit, log_type log_type)` containing the single most recent set per exercise (`DISTINCT ON (ws.exercise_id) ... ORDER BY ws.exercise_id, ws.completed_at DESC`), filtered by `s.user_id = auth.uid() and s.user_id = p_user_id` (in `009` the filter was only `s.user_id = p_user_id`).
 
 ### Row Level Security (RLS) Policies
 
@@ -117,11 +119,11 @@ RLS is enabled on all five tables (`[001_initial_schema.sql:exercises]`, `[001_i
 
 ## Invariants
 
-- **Sequential migration dependency**: Migrations must be applied in strict numeric order `001` through `010`; `002` and `003` update rows seeded by `001`, `008` backfills `routines.last_used_at` from `workout_sessions`, and `009` references `log_type` added in `002`.
+- **Sequential migration dependency**: Migrations must be applied in strict numeric order `001` through `011`; `002` and `003` update rows seeded by `001`, `008` backfills `routines.last_used_at` from `workout_sessions`, `009` references `log_type` added in `002`, and `011` replaces the `009` RPC bodies and drops the index created in `007`.
 - **Ownership & cascading deletes**: Deleting an `auth.users` row cascades to `exercises` (custom), `routines`, and `workout_sessions`; deleting a `routines` row cascades to `routine_exercises` and sets `workout_sessions.routine_id` to `NULL`; deleting a `workout_sessions` row cascades to `workout_sets`; deleting an `exercises` row cascades to `routine_exercises` and `workout_sets` (`[001_initial_schema.sql:exercises]`, `[001_initial_schema.sql:routines]`, `[001_initial_schema.sql:routine_exercises]`, `[001_initial_schema.sql:workout_sessions]`, `[001_initial_schema.sql:workout_sets]`).
 - **Session deduplication**: A single user cannot have two `workout_sessions` rows with the exact same `started_at` timestamp (`[006_unique_session.sql:workout_sessions_user_started_unique]`).
 - **Per-set target fallback**: When `routine_exercises.set_targets` is `NULL`, callers fall back to `default_sets` and `default_reps`; when non-null, `jsonb` array length overrides `default_sets` (`[004_per_set_targets.sql:routine_exercises]`).
-- **RPC `SECURITY DEFINER` ownership enforcement**: Both `public.get_user_exercises` and `public.get_user_last_sets` run as `SECURITY DEFINER` with `search_path = public` and enforce `s.user_id = auth.uid() and s.user_id = p_user_id` (`[011_harden_progress_rpcs_and_drop_dup_index.sql:get_user_exercises]`, `[011_harden_progress_rpcs_and_drop_dup_index.sql:get_user_last_sets]`).
+- **RPC `SECURITY DEFINER` ownership enforcement**: Both `public.get_user_exercises` and `public.get_user_last_sets` run as `SECURITY DEFINER` with `search_path = public` and enforce `s.user_id = auth.uid() and s.user_id = p_user_id` (`[011_harden_progress_rpcs_and_drop_dup_index.sql:get_user_exercises]`, `[011_harden_progress_rpcs_and_drop_dup_index.sql:get_user_last_sets]`). Consequently a caller passing another user's `p_user_id`, or calling without an authenticated JWT (`auth.uid()` is `NULL`, e.g. a service-role client), receives zero rows rather than an error.
 - **Redundant index removed**: `idx_workout_sets_session` (created in `007`) is dropped by `011_harden_progress_rpcs_and_drop_dup_index.sql`, leaving `workout_sets_session_id_idx` (`[001_initial_schema.sql:workout_sets_session_id_idx]`).
 
 ## Side Effects
@@ -130,13 +132,14 @@ RLS is enabled on all five tables (`[001_initial_schema.sql:exercises]`, `[001_i
 - **Equipment and log type backfill (`002`)**: Executes 11 `UPDATE` statements classifying the seeded exercises by `equipment_type` and `log_type` (`[002_equipment_log_type.sql:exercises]`).
 - **Exercise GIF URL backfill (`003`)**: Executes 88 `UPDATE` statements populating `exercises.gif_url` with `https://static.exercisedb.dev/media/*.gif` URLs for matching global exercises (`is_custom = false`) (`[003_gif_urls.sql:exercises]`).
 - **Routine `last_used_at` backfill (`008`)**: Updates existing `routines` rows with `MAX(workout_sessions.finished_at)` grouped by `routine_id` where `routine_id IS NOT NULL` (`[008_routine_last_used.sql:routines]`).
+- **RPC replacement and index drop (`011`)**: Replaces the bodies of `public.get_user_exercises` and `public.get_user_last_sets` in place and executes `drop index if exists public.idx_workout_sets_session` (`[011_harden_progress_rpcs_and_drop_dup_index.sql:get_user_exercises]`, `[011_harden_progress_rpcs_and_drop_dup_index.sql:get_user_last_sets]`, `[011_harden_progress_rpcs_and_drop_dup_index.sql:idx_workout_sets_session]`).
 
 ## Verification
 
 Repository-level verification command:
 
 ```bash
-npm run lint && npm run build
+bun test
 ```
 
-Note: These SQL files are not executed by `npm run lint` or `npm run build`; schema validation requires applying the migrations in order against a PostgreSQL/Supabase instance (e.g., via Supabase CLI).
+Note: These SQL files are not executed by `bun test` (`package.json` `"test": "bun test"`); schema validation requires applying the migrations in order against a PostgreSQL/Supabase instance (e.g., via Supabase CLI).

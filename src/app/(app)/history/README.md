@@ -5,8 +5,8 @@ App Router segment `/history` listing the user's completed workout sessions with
 ## Interface
 
 - `[page.tsx:metadata]` — Static Next.js metadata (`{ title: "History | Workout" }`).
-- `[page.tsx:HistoryPage]` — Async Server Component rendering completed `workout_sessions` as a responsive card grid linking to `/history/${session.id}`.
-- `[loading.tsx:HistoryLoading]` — Route loading skeleton displaying five placeholder session cards.
+- `[page.tsx:HistoryPage]` — Async Server Component rendering completed `workout_sessions` as a responsive card grid linking to `/history/${session.id}`, with a duration badge (`<n> min`) when `finished_at` is set.
+- `[loading.tsx:HistoryLoading]` — Route loading skeleton displaying six placeholder session cards in a responsive grid (`sm:grid-cols-2 lg:grid-cols-3`).
 - `[error.tsx:HistoryError]` — Client error boundary rendering `ErrorView` with heading `"Failed to load history"`.
 - Subdirectory: [`./[id]/README.md`](./[id]/README.md) — Workout session detail view and inline duration editor (`/history/[id]`).
 
@@ -22,5 +22,8 @@ App Router segment `/history` listing the user's completed workout sessions with
 ## Verification
 
 ```bash
+bun test
 npm run lint && npm run build
 ```
+
+`bun test` runs the repository unit suite (no tests live under `src/app`); `npm run lint && npm run build` type-checks and compiles these routes.

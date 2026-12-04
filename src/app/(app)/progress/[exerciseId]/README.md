@@ -5,7 +5,8 @@ App Router segment `/progress/[exerciseId]` displaying historical progression ch
 ## Interface
 
 - `[page.tsx:metadata]` — Static Next.js metadata (`{ title: "Exercise Progress | Workout" }`).
-- `[page.tsx:ExerciseProgressPage]` — Async Server Component receiving `{ params: Promise<{ exerciseId: string }> }`; loads the exercise and up to 200 user-owned `workout_sets`, then renders `ProgressCharts`.
+- `[page.tsx:ExerciseProgressPage]` — Async Server Component receiving `{ params: Promise<{ exerciseId: string }> }`; loads the exercise and up to 200 user-owned `workout_sets`, then renders `ProgressCharts` with a back link to `/progress`.
+- `[loading.tsx:default]` — Route loading fallback re-exporting `ProgressChartsLoading` from `../loading.tsx`.
 
 ## Invariants
 
@@ -19,5 +20,8 @@ App Router segment `/progress/[exerciseId]` displaying historical progression ch
 ## Verification
 
 ```bash
+bun test
 npm run lint && npm run build
 ```
+
+`bun test` runs the repository unit suite (no tests live under `src/app`); `npm run lint && npm run build` type-checks and compiles these routes.

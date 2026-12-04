@@ -6,7 +6,7 @@ App Router segment `/routines/[id]/edit` for editing an existing workout routine
 
 - `[page.tsx:metadata]` — Static Next.js metadata (`{ title: "Edit Routine | Workout" }`).
 - `[page.tsx:dynamic]` — Route segment config (`"force-dynamic"`).
-- `[page.tsx:EditRoutinePage]` — Async Server Component receiving `{ params: Promise<{ id: string }> }`; loads the user's routine (with nested `routine_exercises` and `exercises`) and the ordered exercise catalog, then renders `RoutineBuilder`.
+- `[page.tsx:EditRoutinePage]` — Async Server Component receiving `{ params: Promise<{ id: string }> }`; loads the user's routine (with nested `routine_exercises` and `exercises`) and the ordered exercise catalog, then renders a back link to `/routines/${id}` and `RoutineBuilder`.
 - `[loading.tsx:Loading]` — Route loading fallback rendering a centered spinner.
 - `[error.tsx:EditRoutineError]` — Client error boundary rendering `ErrorView` with heading `"Failed to load routine editor"`.
 
@@ -23,5 +23,8 @@ App Router segment `/routines/[id]/edit` for editing an existing workout routine
 ## Verification
 
 ```bash
+bun test
 npm run lint && npm run build
 ```
+
+`bun test` runs the repository unit suite (no tests live under `src/app`); `npm run lint && npm run build` type-checks and compiles these routes.

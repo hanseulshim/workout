@@ -2,7 +2,7 @@
 
 Standalone CLI utility scripts for ad-hoc reporting and seed-data maintenance outside the Next.js runtime.
 
-- `generate-weekly-report.ts`: Interactive Supabase CLI script that fetches workout routines and writes a weekly Markdown report to `./weekly_routines_report.md`.
+- `generate-weekly-report.ts`: Interactive TypeScript CLI script (no `package.json` script entry; imports `@supabase/supabase-js`, Node `fs`, `path`, `readline`) that fetches workout routines and writes a weekly Markdown report to `./weekly_routines_report.md`.
 - `match-exercise-gifs.mjs`: Node ESM CLI script that resolves built-in exercises against the ExerciseDB OSS API (and hardcoded overrides) and prints SQL `ALTER TABLE` / `UPDATE` statements to `stdout`.
 
 ## Interface
@@ -26,6 +26,9 @@ Neither script exports module symbols; both execute `main()` on load.
 - Routine `days` indices map `0`–`6` to `Sunday`–`Saturday` (`DAY_LABELS`); empty/null `days` are grouped internally under `"Unscheduled"` (rendered in the weekly overview table as `"Unscheduled / General"` only when non-empty, with empty weekdays rendered as `*Rest Day*`), and out-of-range indices are omitted from the weekly table (`[generate-weekly-report.ts:main]`).
 - Detailed routine sections sort routines by `name.localeCompare` and exercises ascending by `position` (rendered 1-indexed as `position + 1`), defaulting missing `default_sets` to `3`, missing `default_reps` to `"N/A"`, missing exercise metadata to `"Unknown Exercise"` / `"N/A"`, and missing `notes` to `"-"` (`[generate-weekly-report.ts:main]`).
 - If no routines are returned, `generate-weekly-report.ts` exits with status `0` without writing a report file (`[generate-weekly-report.ts:main]`).
+- `generate-weekly-report.ts` exits with status `1` on sign-in failure, on a `routines` query error, or on any uncaught rejection from `main()` (`[generate-weekly-report.ts:main]`).
+- The `routines` select reads only `id`, `name`, `days`, and `routine_exercises(position, notes, rest_seconds, default_sets, default_reps, exercises(name, muscle_group, equipment_type))`; `set_targets` and `superset_id` are not fetched, and `rest_seconds` is fetched but not rendered (`[generate-weekly-report.ts:main]`).
+- Per-routine "Scheduled Days" maps every `days` entry through `DAY_LABELS` without the `0`–`6` range filter applied to the weekly table (`[generate-weekly-report.ts:main]`).
 - `match-exercise-gifs.mjs` checks `HARDCODED_GIFS` before calling the ExerciseDB API and resolves hardcoded IDs to `https://static.exercisedb.dev/media/<id>.gif` (`[match-exercise-gifs.mjs:main]`, `[match-exercise-gifs.mjs:GIF_BASE]`).
 - `match-exercise-gifs.mjs` normalizes strings to lowercase alphanumeric + single spaces (`[match-exercise-gifs.mjs:normalize]`), scores candidates (`100` exact, `80` prefix, `60` all query words, else `<= 40` proportional), and rejects matches scoring below `20` (`[match-exercise-gifs.mjs:scoreMatch]`, `[match-exercise-gifs.mjs:bestMatch]`).
 - `searchExercise` iterates up to `6` deduplicated query variants (derived from `query` and `ourName` words of length `> 3`) and stops at the first non-empty API response (`[match-exercise-gifs.mjs:searchExercise]`).
@@ -46,5 +49,7 @@ Neither script exports module symbols; both execute `main()` on load.
 ## Verification
 
 ```bash
-npm run lint && npm run build
+bun test
 ```
+
+No tests cover these scripts; `bun test` is the repository-level command (`package.json` `"test": "bun test"`).

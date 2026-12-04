@@ -6,7 +6,7 @@ Authenticated application route group hosting the main navigation shell (`AppLay
 
 - `[layout.tsx:AppLayout]` — Client Component wrapping child routes with `Sidebar`, `PwaInstallPrompt`, and (except on active workout routes) `Header`, `ActiveWorkoutBanner`, and `BottomNav`.
 - `[page.tsx:metadata]` — Static Next.js metadata (`{ title: "Dashboard | Workout" }`).
-- `[page.tsx:DashboardPage]` — Async Server Component rendering a time-of-day greeting, today's scheduled routines (or quick-start/new-routine CTAs), up to four other routines, up to three recent completed workouts, or a welcome card for new users.
+- `[page.tsx:DashboardPage]` — Async Server Component rendering a time-of-day greeting, today's scheduled routines (or quick-start/new-routine CTAs), up to four other routines, up to three recent completed workouts (each linking to `/history/${session.id}`, with a "View all" link to `/history`), or a welcome card for new users.
 - `[loading.tsx:DashboardLoading]` — Route loading skeleton for the dashboard view.
 - `[error.tsx:AppError]` — Client error boundary rendering `ErrorView` with default heading.
 - Subdirectories:
@@ -30,5 +30,8 @@ Authenticated application route group hosting the main navigation shell (`AppLay
 ## Verification
 
 ```bash
+bun test
 npm run lint && npm run build
 ```
+
+`bun test` runs the repository unit suite (no tests live under `src/app`); `npm run lint && npm run build` type-checks and compiles these routes.

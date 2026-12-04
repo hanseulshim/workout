@@ -8,7 +8,8 @@ Interactive exercise library component supporting search, muscle-group filtering
 
 ## Invariants
 
-- `[exercise-list.tsx:ExerciseList]` — Uses a single-view state machine (`"list" | "add" | "detail" | "edit"`) with no nested dialogs; returning to `"list"` (`goBack`) clears `detailExercise` and `confirmDelete`.
+- `[exercise-list.tsx:ExerciseList]` — Uses a single-view state machine (`"list" | "add" | "detail" | "edit"`); returning to `"list"` (`goBack`) clears `detailExercise`. Deleting a custom exercise from the `detail` view requires confirmation through an `AlertDialog` (`"Delete exercise?"`); the confirm action is disabled while `saving`.
+- `[exercise-list.tsx:ExerciseList]` — Muscle-group filter chips are `<button type="button">` elements styled with `badgeVariants` and expose `aria-pressed` for the active filter. Horizontal `px-4` padding is applied only in `selectable` mode (the sheet host); in page mode the parent supplies padding.
 - `[exercise-list.tsx:ExerciseList]` — Edit and delete actions are only exposed when `ex.is_custom` is `true`; `log_type` is locked (immutable) in the `edit` view.
 - `[exercise-list.tsx:ExerciseList]` — Recent exercises are capped at the 10 most recently logged distinct `exercise_id`s from up to the latest 200 `workout_sets`. Sectioned grouping (`Recent`, `My Exercises`, `All Exercises`) is replaced by a flat list whenever a search query or non-`"all"` muscle filter is active.
 - `[exercise-list.tsx:ExerciseList]` — Local `exercises` state is re-sorted alphabetically (`localeCompare`) after every insert or update.
@@ -22,5 +23,6 @@ Interactive exercise library component supporting search, muscle-group filtering
 ## Verification
 
 ```bash
+bun test
 npm run lint && npm run build
 ```

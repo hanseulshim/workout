@@ -36,5 +36,6 @@ Shared design-system primitives built on `@base-ui/react`, `class-variance-autho
 ## Verification
 
 ```bash
+bun test
 npm run lint && npm run build
 ```

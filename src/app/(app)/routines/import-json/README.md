@@ -5,7 +5,8 @@ App Router segment `/routines/import-json` for importing a workout routine from 
 ## Interface
 
 - `[page.tsx:metadata]` — Static Next.js metadata (`{ title: "Import Routine from JSON | Workout" }`).
-- `[page.tsx:ImportJsonRoutinePage]` — Async Server Component that authenticates the user, defines an inline `"use server"` action `resolveExercises(names: string[])`, and renders `JsonRoutineImporter`.
+- `[page.tsx:ImportJsonRoutinePage]` — Async Server Component that authenticates the user, defines an inline `"use server"` action `resolveExercises(names: string[])`, and renders a back link to `/routines` plus `JsonRoutineImporter`.
+- `[loading.tsx:ImportJsonRoutineLoading]` — Route loading skeleton mimicking the header, description, and JSON input card.
 
 ## Invariants
 
@@ -19,5 +20,8 @@ App Router segment `/routines/import-json` for importing a workout routine from 
 ## Verification
 
 ```bash
+bun test
 npm run lint && npm run build
 ```
+
+`bun test` runs the repository unit suite (no tests live under `src/app`); `npm run lint && npm run build` type-checks and compiles these routes.

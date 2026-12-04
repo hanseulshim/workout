@@ -30,5 +30,6 @@ Root React UI component tree containing app-wide theme and PWA install wrappers 
 ## Verification
 
 ```bash
+bun test
 npm run lint && npm run build
 ```

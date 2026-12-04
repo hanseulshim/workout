@@ -5,7 +5,7 @@ App Router segment `/routines/new` for creating a new workout routine via `Routi
 ## Interface
 
 - `[page.tsx:metadata]` — Static Next.js metadata (`{ title: "New Routine | Workout" }`).
-- `[page.tsx:NewRoutinePage]` — Async Server Component that authenticates the user, loads the alphabetically ordered exercise catalog, and renders `RoutineBuilder`.
+- `[page.tsx:NewRoutinePage]` — Async Server Component that authenticates the user, loads the alphabetically ordered exercise catalog, and renders a back link to `/routines` plus `RoutineBuilder`.
 - `[loading.tsx:Loading]` — Route loading fallback rendering a centered spinner.
 
 ## Invariants
@@ -19,5 +19,8 @@ App Router segment `/routines/new` for creating a new workout routine via `Routi
 ## Verification
 
 ```bash
+bun test
 npm run lint && npm run build
 ```
+
+`bun test` runs the repository unit suite (no tests live under `src/app`); `npm run lint && npm run build` type-checks and compiles these routes.
