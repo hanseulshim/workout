@@ -7,6 +7,8 @@ Standalone CLI utility scripts for ad-hoc reporting and seed-data maintenance ou
 
 ## Interface
 
+- `export-training-csv.ts` (`npm run export:training -- [--days N | --start YYYY-MM-DD --end YYYY-MM-DD] [--unit lbs|kg]`): Bun CLI that exports finished-session sets to CSV. Exported pure helpers: `resolvePeriod`, `previousPeriod`, `parseArgs`, `convertWeight`, `estimateOneRepMax`, `buildSetRows`, `buildSummaryRows`, `toCsv`, `csvCell` (`[export-training-csv.ts:*]`).
+
 Neither script exports module symbols; both execute `main()` on load.
 
 - **Weekly report generator** (`[generate-weekly-report.ts:main]`):
@@ -20,6 +22,11 @@ Neither script exports module symbols; both execute `main()` on load.
   - Key internal tables/helpers: `[match-exercise-gifs.mjs:OUR_EXERCISES]`, `[match-exercise-gifs.mjs:SEARCH_TERMS]`, `[match-exercise-gifs.mjs:HARDCODED_GIFS]`, `[match-exercise-gifs.mjs:searchExercise]`, `[match-exercise-gifs.mjs:scoreMatch]`, `[match-exercise-gifs.mjs:bestMatch]`, `[match-exercise-gifs.mjs:apiFetch]`.
 
 ## Invariants
+
+- `export-training-csv.ts` signs in with `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` + `WORKOUT_EMAIL`/`WORKOUT_PASSWORD` (or prompts), so RLS applies; it also filters `workout_sessions.user_id` to the signed-in user and excludes sessions with null `finished_at` (`[export-training-csv.ts:main]`).
+- Periods are local-calendar days; the default is the last 7 days including today, and `--end` is inclusive. The summary compares against the immediately preceding period of equal length (`[export-training-csv.ts:resolvePeriod]`, `[export-training-csv.ts:previousPeriod]`).
+- All weights are converted to `--unit` (default `lbs`) before aggregation. Volume and e1RM are computed only for `weight_reps` and `weighted_bodyweight`; e1RM uses Epley and only for 1–12 reps (`[export-training-csv.ts:buildSetRows]`, `[export-training-csv.ts:estimateOneRepMax]`).
+- Text cells starting with `= + - @` are prefixed with `'` to block spreadsheet formula injection (`[export-training-csv.ts:csvCell]`).
 
 - `generate-weekly-report.ts` requires non-empty Supabase URL and key (exiting with status `1` otherwise) and initializes the client with `auth: { persistSession: false }` (`[generate-weekly-report.ts:main]`).
 - A Supabase key is treated as a service-role key (skipping the interactive login prompt) if `key.startsWith("sb_secret_")` or `key.length > 150` (`[generate-weekly-report.ts:main]`).
@@ -36,6 +43,8 @@ Neither script exports module symbols; both execute `main()` on load.
 - Generated SQL escapes single quotes in exercise names (`'` → `''`), uses `add column if not exists gif_url text`, and restricts updates to `is_custom = false` (`[match-exercise-gifs.mjs:main]`).
 
 ## Side Effects
+
+- `export-training-csv.ts` calls `supabase.auth.signInWithPassword`, reads `workout_sets` joined to `exercises`, `workout_sessions` and `routines` (paged by 1000), and writes `workout_sets_<start>_to_<end>.csv` and `workout_summary_<start>_to_<end>.csv` to the current directory (gitignored) (`[export-training-csv.ts:main]`).
 
 - **Database / Network**:
   - `generate-weekly-report.ts` optionally authenticates via `supabase.auth.signInWithPassword` and queries `routines` with nested `routine_exercises` and `exercises` (`[generate-weekly-report.ts:main]`).
