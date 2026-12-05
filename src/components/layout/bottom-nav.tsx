@@ -59,7 +59,7 @@ export function BottomNav() {
           aria-label="More options menu"
         >
           <div
-            className="absolute bottom-16 right-3 bg-popover border rounded-xl shadow-lg p-2 min-w-[180px]"
+            className="absolute bottom-[calc(4rem+env(safe-area-inset-bottom))] right-3 bg-popover border rounded-xl shadow-lg p-2 min-w-[180px]"
             onClick={(e) => e.stopPropagation()}
           >
             <Link
@@ -82,8 +82,8 @@ export function BottomNav() {
         </div>
       )}
 
-      <nav className="fixed bottom-0 left-0 right-0 z-50 border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 md:hidden">
-        <div className="max-w-2xl mx-auto flex items-center justify-around h-16 px-2 pb-safe">
+      <nav className="fixed bottom-0 left-0 right-0 z-50 pb-safe border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 md:hidden">
+        <div className="max-w-2xl mx-auto flex items-center justify-around h-16 px-2">
           {navItems.map(({ href, label, icon: Icon }) => {
             const isActive = href === "/" ? pathname === "/" : pathname.startsWith(href);
             return (

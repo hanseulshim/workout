@@ -13,6 +13,9 @@ Shared client and server utility modules: Web Audio rest-timer chimes, Tailwind 
 - [routines](./routines/README.md): Routine JSON serialization and client-side file download helpers.
 - [supabase](./supabase/README.md): Browser and Next.js server Supabase SSR client factories.
 
+- `getLocalDayAndHour(timeZone, now?)` `[user-time.ts:getLocalDayAndHour]` returns `{ day: 0–6 (Sunday = 0, matching routines.days), hour: 0–23 }` in the given IANA zone, falling back to the runtime zone when the value is missing or invalid (`[user-time.ts:isValidTimeZone]`). `getTimeOfDay(hour)` buckets the hour into morning (<12), afternoon (<17) or evening. `TIMEZONE_COOKIE = "tz"`.
+- `getUserLocalTime(now?)` `[user-time-server.ts:getUserLocalTime]` (server-only, uses `next/headers` `cookies()`) applies `getLocalDayAndHour` to the `tz` cookie. Keep it out of client bundles. Client code imports only `user-time.ts`.
+
 ## Invariants
 
 - All audio helpers return immediately outside a browser (`typeof window === "undefined"`). They fail silently if `AudioContext` / `webkitAudioContext` is unavailable or construction throws (`getOrCreateContext` returns `null`) `[audio.ts:getOrCreateContext]`, `[audio.ts:unlockAudio]`, `[audio.ts:keepAudioAlive]`, `[audio.ts:playRestChime]`.

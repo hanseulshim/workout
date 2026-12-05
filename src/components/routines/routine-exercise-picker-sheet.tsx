@@ -22,7 +22,7 @@ export function RoutineExercisePickerSheet({ open, onOpenChange, exercises, user
         <Plus className="h-4 w-4 mr-2" />
         Add Exercise
       </SheetTrigger>
-      <SheetContent side="bottom" className="flex flex-col h-dvh p-0">
+      <SheetContent side="bottom" className="flex flex-col h-dvh p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] [--sheet-inset-top:env(safe-area-inset-top)]">
         <SheetHeader className="px-4 pt-4 pb-2 shrink-0 border-b">
           <SheetTitle>Add Exercise</SheetTitle>
         </SheetHeader>

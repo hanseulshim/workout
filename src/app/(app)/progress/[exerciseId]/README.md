@@ -11,7 +11,7 @@ App Router segment `/progress/[exerciseId]` displaying historical progression ch
 ## Invariants
 
 - `[page.tsx:ExerciseProgressPage]` — Redirects unauthenticated users to `/auth/login` and calls `notFound()` when the exercise does not exist.
-- `[page.tsx:ExerciseProgressPage]` — Filters `workout_sets` to the authenticated user via an inner join on `workout_sessions.user_id` (`user.id`), ordered ascending by `completed_at` and capped at `200` rows.
+- `[page.tsx:ExerciseProgressPage]` — Filters `workout_sets` to the authenticated user via an inner join on `workout_sessions.user_id` (`user.id`), fetched newest-first (`completed_at` descending) and capped at `200` rows, then reversed to chronological order before being passed to `ProgressCharts`. The page shows the latest 200 sets.
 
 ## Side Effects
 

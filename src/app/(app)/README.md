@@ -21,7 +21,7 @@ Authenticated application route group hosting the main navigation shell (`AppLay
 
 - `[layout.tsx:AppLayout]` — Hides `Header`, `ActiveWorkoutBanner`, and `BottomNav` and removes horizontal/bottom-nav padding on active workout pages (`pathname.startsWith("/workout/") && pathname !== "/workout/start"`).
 - `[page.tsx:DashboardPage]` — Redirects unauthenticated users to `/auth/login` and rethrows Supabase query errors.
-- `[page.tsx:DashboardPage]` — Fetches at most `3` completed (`finished_at IS NOT NULL`) `workout_sessions` ordered descending by `started_at`, partitions routines into `todayRoutines` (matching `new Date().getDay()`) and up to `4` `otherRoutines` ordered by `last_used_at` then `updated_at` descending.
+- `[page.tsx:DashboardPage]` — Fetches at most `3` completed (`finished_at IS NOT NULL`) `workout_sessions` ordered descending by `started_at`, partitions routines into `todayRoutines` (matching the user's weekday from `getUserLocalTime()` in `@/lib/user-time-server`, which reads the `tz` cookie, so not the server's timezone; the greeting uses the same hour) and up to `4` `otherRoutines` ordered by `last_used_at` then `updated_at` descending.
 
 ## Side Effects
 

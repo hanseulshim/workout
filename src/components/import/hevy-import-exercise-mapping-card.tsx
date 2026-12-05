@@ -70,7 +70,7 @@ export function HevyImportExerciseMappingCard({
                 {excluded ? (
                   <X className="h-4 w-4 shrink-0 text-muted-foreground" />
                 ) : matched ? (
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-green-600" />
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />
                 ) : (
                   <PlusCircle className="h-4 w-4 shrink-0 text-warning" />
                 )}

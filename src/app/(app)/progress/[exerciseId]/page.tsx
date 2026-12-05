@@ -21,13 +21,15 @@ export default async function ExerciseProgressPage({ params }: { params: Promise
 
   if (!exercise) notFound();
 
-  const { data: sets } = await supabase
+  // Fetch the newest 200 sets, then flip to chronological order for the charts.
+  const { data: latestSets } = await supabase
     .from("workout_sets")
     .select("id, weight, reps, duration_seconds, completed_at, weight_unit, is_bodyweight, workout_sessions!inner(started_at, user_id)")
     .eq("exercise_id", exerciseId)
     .eq("workout_sessions.user_id", user.id)
-    .order("completed_at", { ascending: true })
+    .order("completed_at", { ascending: false })
     .limit(200);
+  const sets = (latestSets ?? []).reverse();
 
   return (
     <div className="space-y-4">
@@ -38,7 +40,7 @@ export default async function ExerciseProgressPage({ params }: { params: Promise
         <h1 className="text-xl font-bold">{exercise.name}</h1>
       </div>
       <p className="text-xs text-muted-foreground">Showing the latest 200 logged sets for readability.</p>
-      <ProgressCharts sets={sets ?? []} />
+      <ProgressCharts sets={sets} />
     </div>
   );
 }

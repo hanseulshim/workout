@@ -33,7 +33,7 @@ export function RoutineExerciseSetTargets({ ex, exIdx, onUpdate }: Props) {
               value={set.weight ?? ""}
               onChange={(e) => onUpdate(exIdx, setIdx, { weight: e.target.value })}
               onFocus={(e) => e.target.select()}
-              className="h-8 text-sm text-center"
+              className="h-8 text-center"
             />
           )}
           {(showReps || ex.logType === "duration") && (
@@ -44,7 +44,7 @@ export function RoutineExerciseSetTargets({ ex, exIdx, onUpdate }: Props) {
               value={set.reps}
               onChange={(e) => onUpdate(exIdx, setIdx, { reps: e.target.value })}
               onFocus={(e) => e.target.select()}
-              className="h-8 text-sm text-center"
+              className="h-8 text-center"
             />
           )}
           <span className="w-6" />

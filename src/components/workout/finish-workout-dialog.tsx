@@ -27,7 +27,7 @@ export function FinishWorkoutDialog({
   onConfirm,
 }: FinishWorkoutDialogProps) {
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
+    <AlertDialog open={open} onOpenChange={(next) => !finishing && onOpenChange(next)}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Finish workout?</AlertDialogTitle>

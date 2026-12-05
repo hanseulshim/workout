@@ -7,6 +7,7 @@ Root React UI component tree containing app-wide theme and PWA install wrappers 
 ### Root Components
 - `[pwa-install-prompt.tsx:PwaInstallPrompt]` — Client banner prompting PWA installation via the browser's `beforeinstallprompt` event on Android/Chrome or manual "Add to Home Screen" instructions on iOS Safari.
 - `[theme-provider.tsx:ThemeProvider]` — Thin client wrapper around `next-themes` `ThemeProvider` forwarding all props.
+- `[timezone-sync.tsx:TimezoneSync]` — Renders nothing. Mounted in `src/app/(app)/layout.tsx`, it writes the browser's IANA timezone to the `tz` cookie and calls `router.refresh()` when the value changes.
 
 ### Child Packages
 - [auth](./auth/README.md) — Supabase Auth login, signup, and logout components.
@@ -26,6 +27,7 @@ Root React UI component tree containing app-wide theme and PWA install wrappers 
 
 - `[pwa-install-prompt.tsx:PwaInstallPrompt]` — Reads and writes `localStorage` key `"pwa-install-dismissed"`, attaches/removes a `window` `"beforeinstallprompt"` event listener (calling `e.preventDefault()`), and invokes `prompt.prompt()` / awaits `prompt.userChoice` on install click.
 - `[theme-provider.tsx:ThemeProvider]` — Delegates theme class/attribute persistence and system preference listening to `next-themes`.
+- `[timezone-sync.tsx:TimezoneSync]` — Writes `document.cookie` `tz=<IANA zone>; path=/; max-age=31536000; samesite=lax` and triggers `router.refresh()` when the stored zone differs from the browser's.
 
 ## Verification
 

@@ -20,6 +20,7 @@ import { toast } from "sonner";
 
 export function RoutineDeleteButton({ routineId }: { routineId: string }) {
   const router = useRouter();
+  const [open, setOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   async function handleDelete() {
@@ -37,7 +38,7 @@ export function RoutineDeleteButton({ routineId }: { routineId: string }) {
   }
 
   return (
-    <AlertDialog>
+    <AlertDialog open={open} onOpenChange={(next) => !deleting && setOpen(next)}>
       <AlertDialogTrigger
         render={
           <Button variant="ghost" size="icon" className="h-8 w-8 sm:w-auto sm:px-3 text-destructive hover:text-destructive hover:bg-destructive/10" aria-label="Delete routine">
@@ -54,7 +55,7 @@ export function RoutineDeleteButton({ routineId }: { routineId: string }) {
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
           <AlertDialogAction
             onClick={handleDelete}
             disabled={deleting}

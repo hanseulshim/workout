@@ -5,6 +5,7 @@ import { Plus } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { RoutineListWithFilter } from "@/components/routines/routine-list-with-filter";
+import { getUserLocalTime } from "@/lib/user-time-server";
 export const metadata = { title: "Routines | Workout" };
 
 export default async function RoutinesPage() {
@@ -32,7 +33,7 @@ export default async function RoutinesPage() {
     exerciseCount: (r.routine_exercises as unknown as { count: number }[])?.[0]?.count ?? 0,
   }));
 
-  const today = new Date().getDay();
+  const { day: today } = await getUserLocalTime();
 
   return (
     <div className="space-y-4">

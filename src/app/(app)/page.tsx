@@ -6,6 +6,8 @@ import { formatDistanceToNow } from "date-fns";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { getTimeOfDay } from "@/lib/user-time";
+import { getUserLocalTime } from "@/lib/user-time-server";
 export const metadata = { title: "Dashboard | Workout" };
 
 export default async function DashboardPage() {
@@ -13,7 +15,8 @@ export default async function DashboardPage() {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/auth/login");
 
-  const today = new Date().getDay();
+  // Weekday/hour in the user's timezone (cookie from TimezoneSync), not the server's.
+  const { day: today, hour } = await getUserLocalTime();
 
   const [
     { data: recentWorkouts, error: workoutsError },
@@ -44,7 +47,7 @@ export default async function DashboardPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">Good {getTimeOfDay()}</h1>
+        <h1 className="text-2xl font-bold">Good {getTimeOfDay(hour)}</h1>
         <p className="text-sm text-muted-foreground">Ready to train?</p>
       </div>
 
@@ -144,11 +147,4 @@ export default async function DashboardPage() {
       )}
     </div>
   );
-}
-
-function getTimeOfDay() {
-  const hour = new Date().getHours();
-  if (hour < 12) return "morning";
-  if (hour < 17) return "afternoon";
-  return "evening";
 }

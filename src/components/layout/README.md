@@ -10,6 +10,8 @@ Responsive application chrome providing mobile top header, mobile bottom navigat
 
 ## Invariants
 
+- `[header.tsx:Header]` pads the top with `pt-safe`. `[bottom-nav.tsx:BottomNav]` puts `pb-safe` on the `<nav>`, outside the fixed `h-16` row, and the More menu sits at `bottom: 4rem + safe-area-inset-bottom`. `src/app/(app)/layout.tsx` adds the same inset to `main` bottom padding.
+
 - `[bottom-nav.tsx:BottomNav]`, `[sidebar.tsx:Sidebar]` — Active link detection uses exact match (`pathname === "/"`) for the root route and prefix match (`pathname.startsWith(href)`) for all other routes.
 - `[bottom-nav.tsx:BottomNav]` — The "More" dialog menu closes on `Escape` (window `keydown` listener registered only while `menuOpen`) or backdrop click. The sign-out button is disabled while `loggingOut`; the menu closes only after a successful sign-out.
 - `[header.tsx:Header]`, `[bottom-nav.tsx:BottomNav]`, `[sidebar.tsx:Sidebar]` — Mobile (`md:hidden`) and desktop (`hidden md:flex`) navigation shells are mutually exclusive at the `md` breakpoint.

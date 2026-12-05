@@ -241,7 +241,7 @@ function SetRow({
     set.completed && "bg-primary/10",
   );
   const inputClass = cn(
-    "h-9 text-center text-sm",
+    "h-9 text-center",
     invalid && "border-destructive ring-1 ring-destructive/20",
   );
 

@@ -28,7 +28,7 @@ export function AddExerciseSheet({
         <Plus className="mr-2 h-4 w-4" />
         Add Exercise
       </SheetTrigger>
-      <SheetContent side="bottom" className="flex h-dvh flex-col p-0">
+      <SheetContent side="bottom" className="flex h-dvh flex-col p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] [--sheet-inset-top:env(safe-area-inset-top)]">
         <SheetHeader className="shrink-0 border-b px-4 pt-4 pb-2">
           <SheetTitle>Add Exercise</SheetTitle>
         </SheetHeader>

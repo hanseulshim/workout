@@ -5,7 +5,8 @@ Next.js App Router root configuring the global HTML document shell, theme and to
 ## Interface
 
 - `[layout.tsx:metadata]` — Root Next.js `Metadata` (`title: "Workout Tracker"`, description, `/manifest.json`, Apple touch icon, and Apple web app configuration).
-- `[layout.tsx:viewport]` — Root Next.js `Viewport` (`themeColor: "#09090b"`, `width: "device-width"`, `initialScale: 1`; user zoom is not restricted).
+- `[layout.tsx:viewport]` — Root Next.js `Viewport` (`themeColor: "#09090b"`, `width: "device-width"`, `initialScale: 1`, `viewportFit: "cover"`; user zoom is not restricted). `viewportFit: "cover"` pairs with the `black-translucent` Apple status bar so `env(safe-area-inset-*)` is non-zero. Fixed and sticky chrome must pad for it with `.pt-safe` / `.pb-safe` (`globals.css`) or `env(safe-area-inset-*)`. The `Toaster` uses `mobileOffset` to clear the top inset.
+- Theme tokens (`globals.css`): the accent is lime in dark mode (default, `--primary: oklch(0.85 0.2 128)` with near-black foreground) and deep green in light mode (`oklch(0.53 0.15 136)` with white foreground). Each pairing meets WCAG AA. `--chart-1..5` is a categorical palette (lime/green, cyan, amber, violet, rose) also used for superset badges.
 - `[layout.tsx:RootLayout]` — Root Server Component rendering `<html lang="en" suppressHydrationWarning>`, `GeistSans` font on `<body>`, `ThemeProvider` (`attribute="class"`, `defaultTheme="dark"`, `enableSystem`, `disableTransitionOnChange`), `{children}`, and `sonner` `Toaster` (`richColors`, `position="top-center"`).
 - `[not-found.tsx:NotFound]` — App-wide 404 page with a link back to `/`.
 - `[global-error.tsx:GlobalError]` — Root client error boundary rendering a standalone `<html><body>` fallback with retry button (`reset`).

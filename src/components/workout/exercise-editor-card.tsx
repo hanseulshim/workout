@@ -158,12 +158,14 @@ export function SupersetLinkButton({
   );
 }
 
+// Theme chart palette (globals.css) so superset groups match the accent and
+// don't reuse warning orange. Near-black text is >=4.5:1 on chart-2..5 in both themes.
 const SUPERSET_COLORS = [
-  { border: "border-warning",  badge: "bg-warning text-white" },
-  { border: "border-blue-500", badge: "bg-blue-500 text-white" },
+  { border: "border-chart-2", badge: "bg-chart-2 text-neutral-950" },
+  { border: "border-chart-4", badge: "bg-chart-4 text-neutral-950" },
+  { border: "border-chart-3", badge: "bg-chart-3 text-neutral-950" },
+  { border: "border-chart-5", badge: "bg-chart-5 text-neutral-950" },
   { border: "border-primary", badge: "bg-primary text-primary-foreground" },
-  { border: "border-violet-500",badge: "bg-violet-500 text-white" },
-  { border: "border-rose-500", badge: "bg-rose-500 text-white" },
 ] as const;
 
 /** Colored left-border wrapper for superset groups */

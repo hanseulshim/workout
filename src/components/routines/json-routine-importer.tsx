@@ -243,7 +243,7 @@ export function JsonRoutineImporter({ userId, resolveExercises }: Props) {
             </p>
             <pre className="rounded-md bg-muted p-3 text-xs whitespace-pre-wrap break-words">{AI_PROMPT}</pre>
             <Button size="sm" variant="outline" onClick={copyPrompt} className="w-full">
-              {copiedPrompt ? <CheckCircle2 className="mr-2 h-4 w-4 text-green-500" /> : <Clipboard className="mr-2 h-4 w-4" />}
+              {copiedPrompt ? <CheckCircle2 className="mr-2 h-4 w-4 text-primary" /> : <Clipboard className="mr-2 h-4 w-4" />}
               {copiedPrompt ? "Copied!" : "Copy prompt"}
             </Button>
           </CardContent>
@@ -279,7 +279,7 @@ export function JsonRoutineImporter({ userId, resolveExercises }: Props) {
             placeholder="Paste your routine JSON here…"
             value={json}
             onChange={(e) => setJson(e.target.value)}
-            className="min-h-[200px] font-mono text-xs"
+            className="min-h-[200px] font-mono text-base md:text-xs"
           />
           <Button onClick={handleParse} disabled={!json.trim() || resolving} className="w-full">
             {resolving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

@@ -83,6 +83,7 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
   const [addExerciseOpen, setAddExerciseOpen] = useState(false);
   const [finishConfirmOpen, setFinishConfirmOpen] = useState(false);
   const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [userId, setUserId] = useState("");
   const [now, setNow] = useState<number | null>(null);
@@ -514,6 +515,8 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
 
   async function handleDiscard() {
     const currentWorkout = activeWorkout;
+    if (discarding) return;
+    setDiscarding(true);
     if (!currentWorkout?.sessionId) {
       endWorkout();
       router.push("/");
@@ -538,7 +541,7 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
         finishing={finishing}
         onConfirm={handleFinish}
       />
-      <AlertDialog open={discardConfirmOpen} onOpenChange={setDiscardConfirmOpen}>
+      <AlertDialog open={discardConfirmOpen} onOpenChange={(next) => !discarding && setDiscardConfirmOpen(next)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Discard workout?</AlertDialogTitle>
@@ -547,18 +550,19 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={discarding}>Cancel</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={handleDiscard}
+              disabled={discarding}
             >
-              Discard Workout
+              {discarding ? "Discarding…" : "Discard Workout"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
       <div className="pb-4">
-        <div className="sticky top-0 z-20 bg-background border-b border-border/40 shadow-sm px-4 py-3 md:px-8 space-y-3">
+        <div className="sticky top-0 z-20 bg-background border-b border-border/40 shadow-sm px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] md:px-8 space-y-3">
           <ActiveWorkoutHeader
             name={activeWorkout.name}
             startedAt={activeWorkout.startedAt}

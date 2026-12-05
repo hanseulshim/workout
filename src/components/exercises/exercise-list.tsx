@@ -90,6 +90,7 @@ export function ExerciseList({ exercises: initial, userId, onSelect, selectable 
   const [newLogType, setNewLogType] = useState<LogType>("weight_reps");
   const [newGifUrl, setNewGifUrl] = useState("");
   const [saving, setSaving] = useState(false);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
 
   useEffect(() => {
     if (!userId) return;
@@ -307,6 +308,7 @@ export function ExerciseList({ exercises: initial, userId, onSelect, selectable 
       toast.error("Failed to delete exercise");
     } else {
       setExercises((prev) => prev.filter((e) => e.id !== ex.id));
+      setDeleteConfirmOpen(false);
       goBack();
       toast.success(`${ex.name} deleted`);
     }
@@ -328,7 +330,7 @@ export function ExerciseList({ exercises: initial, userId, onSelect, selectable 
               <Button variant="ghost" size="icon-sm" aria-label="Edit exercise" onClick={() => openEdit(ex)}>
                 <Pencil className="h-4 w-4" />
               </Button>
-              <AlertDialog>
+              <AlertDialog open={deleteConfirmOpen} onOpenChange={(next) => !saving && setDeleteConfirmOpen(next)}>
                 <AlertDialogTrigger
                   render={
                     <Button variant="ghost" size="icon-sm" aria-label="Delete exercise">
@@ -344,7 +346,7 @@ export function ExerciseList({ exercises: initial, userId, onSelect, selectable 
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogCancel disabled={saving}>Cancel</AlertDialogCancel>
                     <AlertDialogAction
                       onClick={() => handleDeleteExercise(ex)}
                       disabled={saving}

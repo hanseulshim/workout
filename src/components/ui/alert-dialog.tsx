@@ -82,20 +82,19 @@ function AlertDialogDescription({ className, ...props }: DialogPrimitive.Descrip
   )
 }
 
-function AlertDialogAction({ className, onClick, children, disabled, ...props }: React.ComponentProps<"button"> & { disabled?: boolean }) {
+/**
+ * Confirm button. Unlike AlertDialogCancel it does NOT close the dialog: the
+ * caller closes it (via controlled `open`) once its action succeeds, so pending
+ * labels and errors stay visible while async work runs.
+ */
+function AlertDialogAction({ className, type = "button", ...props }: React.ComponentProps<"button">) {
   return (
-    <DialogPrimitive.Close
-      render={
-        <button
-          className={cn(buttonVariants(), className)}
-          disabled={disabled}
-          onClick={onClick}
-          {...props}
-        />
-      }
-    >
-      {children}
-    </DialogPrimitive.Close>
+    <button
+      data-slot="alert-dialog-action"
+      type={type}
+      className={cn(buttonVariants(), className)}
+      {...props}
+    />
   )
 }
 

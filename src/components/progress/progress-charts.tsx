@@ -74,21 +74,26 @@ export function ProgressCharts({ sets }: Props) {
       return { data: [], allTimeMax: 0, allTimeMaxReps: 0, allTimeMaxDuration: 0, bestWeightSet: null, hasWeight: false, hasDuration: false };
     }
 
-    // Group by session date — preserve insertion order (sets are ordered by completed_at asc)
+    // Group by calendar day (keyed with the year so e.g. Dec 4 of different
+    // years stay separate) — preserve insertion order (sets are ordered by completed_at asc)
     const byDate = new Map<string, DayData>();
+    const years = new Set(sets.map((s) => new Date(sessionDate(s)).getFullYear()));
+    const labelFormat = years.size > 1 ? "MMM d, yy" : "MMM d";
 
     for (const s of sets) {
       const isoDate = sessionDate(s);
-      const date = format(new Date(isoDate), "MMM d");
+      const day = new Date(isoDate);
+      const key = format(day, "yyyy-MM-dd");
+      const date = format(day, labelFormat);
       const weight = s.weight ?? 0;
       const reps = s.reps ?? 0;
       const vol = weight * reps;
 
-      if (!byDate.has(date)) {
-        byDate.set(date, { date, isoDate, maxWeight: weight, volume: vol, maxReps: reps, maxDuration: s.duration_seconds ?? 0, setLabels: [formatSet(s)] });
+      if (!byDate.has(key)) {
+        byDate.set(key, { date, isoDate, maxWeight: weight, volume: vol, maxReps: reps, maxDuration: s.duration_seconds ?? 0, setLabels: [formatSet(s)] });
       } else {
-        const existing = byDate.get(date)!;
-        byDate.set(date, {
+        const existing = byDate.get(key)!;
+        byDate.set(key, {
           ...existing,
           maxWeight: Math.max(existing.maxWeight, weight),
           volume: existing.volume + vol,

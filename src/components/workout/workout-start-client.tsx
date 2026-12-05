@@ -71,6 +71,7 @@ export function WorkoutStartClient({ routines, preselectedRoutine, userId, lastS
     preselectedRoutine ? preselectedRoutine.name : `Workout ${new Date().toLocaleDateString()}`,
   );
   const [starting, setStarting] = useState(false);
+  const [discardingForNew, setDiscardingForNew] = useState(false);
   const [manualRoutineWarning, setManualRoutineWarning] = useState<string | null>(null);
   const [conflictPending, setConflictPending] = useState<{ routine: RoutineWithExercises | null; name?: string } | null>(null);
   const startedRef = useRef<string | null>(null);
@@ -80,15 +81,32 @@ export function WorkoutStartClient({ routines, preselectedRoutine, userId, lastS
   const routineWarning = emptyPreselectedRoutine ? emptyRoutineMessage : manualRoutineWarning;
 
   async function discardActiveAndStart(routine: RoutineWithExercises | null, name?: string) {
-    const supabase = createClient();
-    if (activeWorkout?.sessionId) {
-      await supabase.from("workout_sessions").delete().eq("id", activeWorkout.sessionId);
+    if (discardingForNew) return;
+    setDiscardingForNew(true);
+    try {
+      const supabase = createClient();
+      if (activeWorkout?.sessionId) {
+        const { error } = await supabase.from("workout_sessions").delete().eq("id", activeWorkout.sessionId);
+        if (error) throw error;
+      }
+      // Clean up any remaining unfinished workout sessions for this user
+      const { error: cleanupError } = await supabase
+        .from("workout_sessions")
+        .delete()
+        .eq("user_id", userId)
+        .is("finished_at", null);
+      if (cleanupError) throw cleanupError;
+    } catch (error) {
+      console.error("Failed to discard active workout:", error);
+      toast.error("Couldn't discard the current workout. Please try again.");
+      setDiscardingForNew(false);
+      return;
     }
-    // Clean up any remaining unfinished workout sessions for this user
-    await supabase.from("workout_sessions").delete().eq("user_id", userId).is("finished_at", null);
 
     endWorkout();
+    // Closing programmatically does not fire onOpenChange, so no router.back() here.
     setConflictPending(null);
+    setDiscardingForNew(false);
     startedRef.current = null;
     await handleStart(routine, name);
   }
@@ -252,7 +270,7 @@ export function WorkoutStartClient({ routines, preselectedRoutine, userId, lastS
       <AlertDialog
         open={!!conflictPending}
         onOpenChange={(open) => {
-          if (!open) {
+          if (!open && !discardingForNew) {
             setConflictPending(null);
             if (preselectedRoutine) router.back();
           }
@@ -266,12 +284,13 @@ export function WorkoutStartClient({ routines, preselectedRoutine, userId, lastS
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep current</AlertDialogCancel>
+            <AlertDialogCancel disabled={discardingForNew}>Keep current</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() => conflictPending && discardActiveAndStart(conflictPending.routine, conflictPending.name)}
+              disabled={discardingForNew}
             >
-              Discard &amp; start new
+              {discardingForNew ? "Discarding…" : "Discard & start new"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

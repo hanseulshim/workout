@@ -25,7 +25,11 @@ Shared design-system primitives built on `@base-ui/react`, `class-variance-autho
 
 ## Invariants
 
-- `[alert-dialog.tsx:AlertDialogAction]`, `[alert-dialog.tsx:AlertDialogCancel]` — Both render inside `DialogPrimitive.Close`, automatically closing the dialog on click.
+- Form controls render at `text-base` (16px) below `md` (`input.tsx`, `textarea.tsx`, `select.tsx` trigger) so iOS Safari does not zoom on focus. Callers must not override with `text-sm` or `text-xs` without an `md:` prefix.
+- `[sheet.tsx:SheetContent]` positions its close button at `top: 0.75rem + var(--sheet-inset-top, 0px)`. Full-height sheets set `--sheet-inset-top` and `pt`/`pb` to the safe-area insets.
+
+- `[alert-dialog.tsx:AlertDialogCancel]` renders inside `DialogPrimitive.Close` and closes the dialog on click.
+- `[alert-dialog.tsx:AlertDialogAction]` is a plain `type="button"` and does **not** close the dialog. Callers control `open`, close it after their action succeeds, and block `onOpenChange(false)` while the action is pending, so pending labels and failures stay visible.
 - `[dialog.tsx:DialogContent]`, `[sheet.tsx:SheetContent]` — Default `showCloseButton = true` renders an accessible close button with `sr-only` `"Close"` text.
 - `[progress.tsx:Progress]` — Always renders `ProgressTrack` and `ProgressIndicator` internally alongside any `children`.
 

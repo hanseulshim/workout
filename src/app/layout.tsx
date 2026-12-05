@@ -22,6 +22,9 @@ export const viewport: Viewport = {
   themeColor: "#09090b",
   width: "device-width",
   initialScale: 1,
+  // Required for env(safe-area-inset-*) to be non-zero; pairs with the
+  // black-translucent status bar so content is padded below the notch.
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
@@ -39,7 +42,7 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           {children}
-          <Toaster richColors position="top-center" />
+          <Toaster richColors position="top-center" mobileOffset={{ top: "calc(env(safe-area-inset-top) + 16px)" }} />
         </ThemeProvider>
       </body>
     </html>

@@ -46,7 +46,7 @@ export function ActiveWorkoutBanner() {
 
   return (
     <>
-      <AlertDialog open={discardConfirmOpen} onOpenChange={setDiscardConfirmOpen}>
+      <AlertDialog open={discardConfirmOpen} onOpenChange={(next) => !discarding && setDiscardConfirmOpen(next)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Discard workout?</AlertDialogTitle>
