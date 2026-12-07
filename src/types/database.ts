@@ -131,6 +131,7 @@ export interface Database {
           started_at: string;
           finished_at: string | null;
           notes: string | null;
+          draft: Json | null;
         };
         Insert: {
           id?: string;
@@ -139,6 +140,7 @@ export interface Database {
           name: string;
           started_at?: string;
           finished_at?: string | null;
+          draft?: Json | null;
           notes?: string | null;
         };
         Update: Partial<Database["public"]["Tables"]["workout_sessions"]["Insert"]>;

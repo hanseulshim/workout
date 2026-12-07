@@ -38,9 +38,20 @@ export interface ActiveWorkout {
 export interface RestTimerState {
   active: boolean;
   paused: boolean;
+  /** Full duration while running; exact (fractional) seconds left while paused. */
   seconds: number;
   exerciseId: string | null;
   endsAt: number | null;
+}
+
+/** Snapshot of everything needed to restore an in-progress workout. */
+export interface WorkoutDraft {
+  version: 1;
+  workout: ActiveWorkout;
+  workoutPaused: boolean;
+  totalPausedMs: number;
+  pausedAt: number | null;
+  restTimer: RestTimerState;
 }
 
 interface WorkoutStore {
@@ -53,6 +64,7 @@ interface WorkoutStore {
   pausedAt: number | null;
 
   startWorkout: (workout: ActiveWorkout) => void;
+  restoreWorkout: (draft: WorkoutDraft) => void;
   endWorkout: () => void;
   pauseWorkout: () => void;
   resumeWorkout: () => void;
@@ -104,10 +116,48 @@ function convertWeightValue(value: string, unit: WeightUnit) {
   return formatWeight(converted);
 }
 
-function getRemainingSeconds(timer: RestTimerState) {
+function getExactRemainingSeconds(timer: RestTimerState, now = Date.now()) {
   if (!timer.active) return 0;
   if (timer.paused || timer.endsAt === null) return timer.seconds;
-  return Math.max(0, Math.ceil((timer.endsAt - Date.now()) / 1000));
+  return Math.max(0, (timer.endsAt - now) / 1000);
+}
+
+const INACTIVE_REST_TIMER: RestTimerState = {
+  active: false,
+  paused: false,
+  seconds: DEFAULT_REST_SECONDS,
+  exerciseId: null,
+  endsAt: null,
+};
+
+export function buildWorkoutDraft(state: {
+  activeWorkout: ActiveWorkout | null;
+  workoutPaused: boolean;
+  totalPausedMs: number;
+  pausedAt: number | null;
+  restTimer: RestTimerState;
+}): WorkoutDraft | null {
+  if (!state.activeWorkout) return null;
+  return {
+    version: 1,
+    workout: state.activeWorkout,
+    workoutPaused: state.workoutPaused,
+    totalPausedMs: state.totalPausedMs,
+    pausedAt: state.pausedAt,
+    restTimer: state.restTimer,
+  };
+}
+
+export function isWorkoutDraft(value: unknown): value is WorkoutDraft {
+  if (!value || typeof value !== "object") return false;
+  const draft = value as Partial<WorkoutDraft>;
+  return (
+    draft.version === 1 &&
+    !!draft.workout &&
+    Array.isArray(draft.workout.exercises) &&
+    typeof draft.totalPausedMs === "number" &&
+    !!draft.restTimer
+  );
 }
 
 function isSetValid(logType: LogType, setItem: ActiveSet) {
@@ -149,16 +199,23 @@ export const useWorkoutStore = create<WorkoutStore>()(
       pausedAt: null,
 
       startWorkout: (workout) => set({ activeWorkout: workout }),
+      restoreWorkout: (draft) => {
+        const timer = draft.restTimer;
+        // A running rest timer that already ran out while the app was gone is dropped
+        // rather than restored, so the chime doesn't fire on return.
+        const timerExpired = timer.active && !timer.paused && timer.endsAt !== null && timer.endsAt <= Date.now();
+        set({
+          activeWorkout: draft.workout,
+          workoutPaused: draft.workoutPaused,
+          totalPausedMs: draft.totalPausedMs,
+          pausedAt: draft.workoutPaused ? draft.pausedAt ?? Date.now() : null,
+          restTimer: timer.active && !timerExpired ? timer : INACTIVE_REST_TIMER,
+        });
+      },
       endWorkout: () =>
         set({
           activeWorkout: null,
-          restTimer: {
-            active: false,
-            paused: false,
-            seconds: DEFAULT_REST_SECONDS,
-            exerciseId: null,
-            endsAt: null,
-          },
+          restTimer: INACTIVE_REST_TIMER,
           newPr: null,
           workoutPaused: false,
           totalPausedMs: 0,
@@ -446,22 +503,14 @@ export const useWorkoutStore = create<WorkoutStore>()(
             restTimer: {
               ...state.restTimer,
               paused: true,
-              seconds: getRemainingSeconds(state.restTimer),
+              // Keep sub-second precision so repeated pause/resume doesn't drift.
+              seconds: getExactRemainingSeconds(state.restTimer),
               endsAt: null,
             },
           };
         }),
 
-      stopRestTimer: () =>
-        set({
-          restTimer: {
-            active: false,
-            paused: false,
-            seconds: DEFAULT_REST_SECONDS,
-            exerciseId: null,
-            endsAt: null,
-          },
-        }),
+      stopRestTimer: () => set({ restTimer: INACTIVE_REST_TIMER }),
 
       clearPr: () => set({ newPr: null }),
 

@@ -4,9 +4,17 @@ import { Pause, Play, ChevronLeft, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 
-function formatElapsed(startedAt: string, now: number | null, totalPausedMs: number): string {
+function formatElapsed(
+  startedAt: string,
+  now: number | null,
+  totalPausedMs: number,
+  pausedAt: number | null,
+): string {
   const startMs = new Date(startedAt).getTime();
-  const elapsedMs = Math.max(0, (now ?? Date.now()) - startMs - totalPausedMs);
+  // While paused, freeze the clock at the moment of pausing; the in-progress pause
+  // isn't in totalPausedMs until resume.
+  const reference = pausedAt ?? now ?? Date.now();
+  const elapsedMs = Math.max(0, reference - startMs - totalPausedMs);
   const totalSeconds = Math.floor(elapsedMs / 1000);
   const hours = Math.floor(totalSeconds / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
@@ -22,6 +30,7 @@ interface ActiveWorkoutHeaderProps {
   startedAt: string;
   now: number | null;
   totalPausedMs: number;
+  pausedAt: number | null;
   paused: boolean;
   finishing: boolean;
   completedSets: number;
@@ -38,6 +47,7 @@ export function ActiveWorkoutHeader({
   startedAt,
   now,
   totalPausedMs,
+  pausedAt,
   paused,
   finishing,
   completedSets,
@@ -58,7 +68,7 @@ export function ActiveWorkoutHeader({
           <div className="min-w-0">
             <h1 className="truncate text-base font-bold leading-tight">{name}</h1>
             <p className="text-xs tabular-nums text-muted-foreground leading-none mt-0.5">
-              {formatElapsed(startedAt, now, totalPausedMs)}
+              {formatElapsed(startedAt, now, totalPausedMs, paused ? pausedAt : null)}
               {paused && <span className="ml-1 text-warning font-medium">· Paused</span>}
             </p>
           </div>

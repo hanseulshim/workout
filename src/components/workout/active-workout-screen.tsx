@@ -26,6 +26,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Loader2 } from "lucide-react";
 import {
+  buildWorkoutDraft,
+  isWorkoutDraft,
   useWorkoutStore,
   type ActiveExercise,
   type ActiveSet,
@@ -34,14 +36,27 @@ import {
 import { keepAudioAlive, playRestChime, unlockAudio } from "@/lib/audio";
 import type { Exercise, LogType } from "@/types/database";
 
-function nowMs() {
-  return Date.now();
-}
+const DRAFT_SYNC_DELAY_MS = 1000;
 
 function getRemainingSeconds(restTimer: RestTimerState, now: number | null) {
   if (!restTimer.active) return 0;
-  if (restTimer.paused || restTimer.endsAt === null || now === null) return restTimer.seconds;
+  if (restTimer.paused || restTimer.endsAt === null || now === null) return Math.ceil(restTimer.seconds);
   return Math.max(0, Math.ceil((restTimer.endsAt - now) / 1000));
+}
+
+/** Persist the current in-progress workout to the session row so it survives local storage loss. */
+async function syncWorkoutDraft() {
+  const state = useWorkoutStore.getState();
+  const draft = buildWorkoutDraft(state);
+  const sessionId = draft?.workout.sessionId;
+  if (!draft || !sessionId) return;
+  const supabase = createClient();
+  const { error } = await supabase
+    .from("workout_sessions")
+    .update({ draft: JSON.parse(JSON.stringify(draft)) })
+    .eq("id", sessionId)
+    .is("finished_at", null);
+  if (error) console.warn("Failed to sync workout draft:", error);
 }
 
 interface ActiveWorkoutScreenProps {
@@ -60,6 +75,7 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
     toggleSetComplete,
     reorderExercises,
     startWorkout,
+    restoreWorkout,
     endWorkout,
     restTimer,
     stopRestTimer,
@@ -74,6 +90,7 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
     clearPr,
     workoutPaused,
     totalPausedMs,
+    pausedAt,
     pauseWorkout,
     resumeWorkout,
   } = useWorkoutStore();
@@ -106,7 +123,7 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
       const supabase = createClient();
       const { data: session } = await supabase
         .from("workout_sessions")
-        .select("id, name, routine_id, started_at, finished_at")
+        .select("id, name, routine_id, started_at, finished_at, draft")
         .eq("id", sessionId)
         .maybeSingle();
 
@@ -120,6 +137,15 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
         return;
       }
 
+      // Prefer the synced snapshot: it carries completed toggles, edited values,
+      // notes, added/removed exercises, pause state and the rest timer.
+      if (isWorkoutDraft(session.draft) && session.draft.workout.sessionId === session.id) {
+        restoreWorkout(session.draft);
+        setLoadingSession(false);
+        return;
+      }
+
+      // Fallback for sessions without a snapshot: rebuild from the routine template.
       // Fetch routine exercises if attached to a routine
       let routineExercises: Array<{
         id: string;
@@ -280,7 +306,30 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
     return () => {
       cancelled = true;
     };
-  }, [sessionId, activeWorkout?.sessionId, defaultWeightUnit, startWorkout, endWorkout]);
+  }, [sessionId, activeWorkout?.sessionId, defaultWeightUnit, startWorkout, restoreWorkout, endWorkout]);
+
+  // Keep the DB snapshot of this workout current (debounced) so returning to the
+  // app after local storage was cleared restores exactly what was on screen.
+  const isCurrentSession = Boolean(sessionId && activeWorkout?.sessionId === sessionId);
+  useEffect(() => {
+    if (!isCurrentSession || loadingSession) return undefined;
+    const timeout = window.setTimeout(() => void syncWorkoutDraft(), DRAFT_SYNC_DELAY_MS);
+    return () => window.clearTimeout(timeout);
+  }, [isCurrentSession, loadingSession, activeWorkout, workoutPaused, totalPausedMs, pausedAt, restTimer]);
+
+  // Flush immediately when the app is backgrounded; iOS may kill it before the debounce fires.
+  useEffect(() => {
+    if (!isCurrentSession || loadingSession) return undefined;
+    function flush() {
+      if (document.visibilityState === "hidden") void syncWorkoutDraft();
+    }
+    document.addEventListener("visibilitychange", flush);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      document.removeEventListener("visibilitychange", flush);
+      window.removeEventListener("pagehide", flush);
+    };
+  }, [isCurrentSession, loadingSession]);
 
   // Unlock the Web Audio API on every user gesture so iOS Safari/PWA keeps
   // the AudioContext running. iOS can close the context when backgrounded, so
@@ -331,23 +380,47 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
 
   const remainingSeconds = useMemo(() => getRemainingSeconds(restTimer, now), [now, restTimer]);
 
-  const needsTick = !workoutPaused || (restTimer.active && !restTimer.paused);
+  const restRunning = restTimer.active && !restTimer.paused && restTimer.endsAt !== null;
+  const restEndsAt = restRunning ? restTimer.endsAt : null;
+  const workoutStartMs = activeWorkout ? new Date(activeWorkout.startedAt).getTime() : null;
+  const needsTick = (!workoutPaused && workoutStartMs !== null) || restRunning;
   useEffect(() => {
     if (!needsTick) return undefined;
-    const interval = window.setInterval(() => {
-      const currentTime = nowMs();
+
+    // Schedule each tick right after the next whole-second boundary of whichever
+    // clock is visible, instead of a free-running 1s interval that can lag the
+    // real time by up to a second (and fire the rest chime late).
+    function msUntilNextTick(current: number) {
+      let delay = 1000;
+      if (restEndsAt !== null) {
+        const msLeft = restEndsAt - current;
+        if (msLeft > 0) delay = Math.min(delay, msLeft % 1000 || 1000);
+      }
+      if (!workoutPaused && workoutStartMs !== null) {
+        const elapsed = current - workoutStartMs - totalPausedMs;
+        delay = Math.min(delay, 1000 - (((elapsed % 1000) + 1000) % 1000));
+      }
+      return delay + 10;
+    }
+
+    let timeout = 0;
+    function tick() {
+      const currentTime = Date.now();
       setNow(currentTime);
 
       // Keep audio context alive during active rest timer (every 10 seconds)
-      if (restTimer.active && !restTimer.paused && restTimer.endsAt !== null) {
-        const remaining = Math.max(0, Math.ceil((restTimer.endsAt - currentTime) / 1000));
+      if (restEndsAt !== null) {
+        const remaining = Math.max(0, Math.ceil((restEndsAt - currentTime) / 1000));
         if (remaining > 0 && remaining % 10 === 0) {
           keepAudioAlive();
         }
       }
-    }, 1000);
-    return () => window.clearInterval(interval);
-  }, [needsTick, restTimer.active, restTimer.paused, restTimer.endsAt]);
+      timeout = window.setTimeout(tick, msUntilNextTick(Date.now()));
+    }
+    // Tick immediately so a freshly started timer never renders from a stale clock.
+    timeout = window.setTimeout(tick, 0);
+    return () => window.clearTimeout(timeout);
+  }, [needsTick, restEndsAt, workoutPaused, workoutStartMs, totalPausedMs]);
 
   useEffect(() => {
     if (!restTimer.active || restTimer.paused || remainingSeconds > 0) return;
@@ -568,6 +641,7 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
             startedAt={activeWorkout.startedAt}
             now={now}
             totalPausedMs={totalPausedMs}
+            pausedAt={pausedAt}
             paused={workoutPaused}
             finishing={finishing}
             completedSets={completedSets}

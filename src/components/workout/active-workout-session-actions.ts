@@ -22,7 +22,7 @@ async function updateFinishedAtWithRetry(
   let lastError: Error | null = null;
 
   for (let attempt = 0; attempt < attempts; attempt += 1) {
-    const { error } = await supabase.from("workout_sessions").update({ finished_at: finishedAt }).eq("id", sessionId);
+    const { error } = await supabase.from("workout_sessions").update({ finished_at: finishedAt, draft: null }).eq("id", sessionId);
     if (!error) return;
     lastError = error;
   }

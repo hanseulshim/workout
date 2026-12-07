@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { useWorkoutStore, type ActiveExercise, type ActiveWorkout } from "./workout-store";
+import {
+  buildWorkoutDraft,
+  isWorkoutDraft,
+  useWorkoutStore,
+  type ActiveExercise,
+  type ActiveWorkout,
+} from "./workout-store";
 
 function makeExercise(overrides: Partial<ActiveExercise> = {}): ActiveExercise {
   return {
@@ -118,5 +124,66 @@ describe("useWorkoutStore", () => {
     expect(state.pausedAt).toBeNull();
     expect(state.totalPausedMs).toBe(0);
     expect(state.defaultWeightUnit).toBe("kg");
+  });
+});
+
+describe("rest timer pause precision", () => {
+  beforeEach(() => {
+    useWorkoutStore.getState().endWorkout();
+  });
+
+  test("pausing keeps sub-second remaining time instead of rounding up", () => {
+    const store = useWorkoutStore.getState();
+    store.startRestTimer("ex-1", 90);
+    useWorkoutStore.setState((state) => ({
+      restTimer: { ...state.restTimer, endsAt: Date.now() + 45_300 },
+    }));
+    useWorkoutStore.getState().pauseRestTimer();
+    const { restTimer } = useWorkoutStore.getState();
+    expect(restTimer.paused).toBe(true);
+    expect(restTimer.seconds).toBeGreaterThan(45.2);
+    expect(restTimer.seconds).toBeLessThan(45.31);
+  });
+});
+
+describe("workout draft snapshot", () => {
+  beforeEach(() => {
+    useWorkoutStore.getState().endWorkout();
+  });
+
+  test("round-trips completed sets and pause state", () => {
+    const store = useWorkoutStore.getState();
+    store.startWorkout(makeWorkout());
+    expect(useWorkoutStore.getState().toggleSetComplete("ex-1", "set-1")).toBe(true);
+    useWorkoutStore.getState().pauseWorkout();
+
+    const draft = JSON.parse(JSON.stringify(buildWorkoutDraft(useWorkoutStore.getState())));
+    expect(isWorkoutDraft(draft)).toBe(true);
+
+    useWorkoutStore.getState().endWorkout();
+    useWorkoutStore.getState().restoreWorkout(draft);
+
+    const restored = useWorkoutStore.getState();
+    expect(restored.activeWorkout?.exercises[0].sets[0].completed).toBe(true);
+    expect(restored.workoutPaused).toBe(true);
+    expect(restored.pausedAt).not.toBeNull();
+    expect(restored.restTimer.active).toBe(true);
+  });
+
+  test("drops a running rest timer that expired while away", () => {
+    const store = useWorkoutStore.getState();
+    store.startWorkout(makeWorkout());
+    store.startRestTimer("ex-1", 90);
+    const draft = buildWorkoutDraft(useWorkoutStore.getState())!;
+    draft.restTimer = { ...draft.restTimer, endsAt: Date.now() - 1000 };
+
+    useWorkoutStore.getState().endWorkout();
+    useWorkoutStore.getState().restoreWorkout(draft);
+    expect(useWorkoutStore.getState().restTimer.active).toBe(false);
+  });
+
+  test("rejects malformed drafts", () => {
+    expect(isWorkoutDraft(null)).toBe(false);
+    expect(isWorkoutDraft({ version: 2 })).toBe(false);
   });
 });
