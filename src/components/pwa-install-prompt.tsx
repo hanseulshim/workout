@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Download, X } from "lucide-react";
@@ -10,21 +10,45 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
+const subscribeNoop = () => () => {};
+
+// Browser-only values. The server snapshot is a safe default (render null, no
+// iOS card) so hydration matches; React swaps in the client snapshot after
+// hydration without a set-state-in-effect.
+function useIsDismissedStored() {
+  return useSyncExternalStore(
+    subscribeNoop,
+    () => localStorage.getItem("pwa-install-dismissed") !== null,
+    () => true
+  );
+}
+
+function useIsIos() {
+  return useSyncExternalStore(
+    subscribeNoop,
+    () => /iphone|ipad|ipod/i.test(navigator.userAgent),
+    () => false
+  );
+}
+
+function useIsStandalone() {
+  return useSyncExternalStore(
+    subscribeNoop,
+    () =>
+      window.matchMedia("(display-mode: standalone)").matches ||
+      (navigator as { standalone?: boolean }).standalone === true,
+    () => false
+  );
+}
+
 export function PwaInstallPrompt() {
   const [prompt, setPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [dismissed, setDismissed] = useState(
-    () => typeof window !== "undefined" && localStorage.getItem("pwa-install-dismissed") !== null
-  );
-  const [isIos] = useState(
-    () => typeof navigator !== "undefined" && /iphone|ipad|ipod/i.test(navigator.userAgent)
-  );
-  const [isStandalone] = useState(
-    () =>
-      typeof window !== "undefined" && (
-        window.matchMedia("(display-mode: standalone)").matches ||
-        ("standalone" in navigator && (navigator as { standalone?: boolean }).standalone === true)
-      )
-  );
+  // Set when the user dismisses in this session; localStorage covers later visits.
+  const [dismissedThisSession, setDismissedThisSession] = useState(false);
+  const dismissedStored = useIsDismissedStored();
+  const dismissed = dismissedThisSession || dismissedStored;
+  const isIos = useIsIos();
+  const isStandalone = useIsStandalone();
 
   useEffect(() => {
     const handler = (e: Event) => {
@@ -37,7 +61,7 @@ export function PwaInstallPrompt() {
 
   function handleDismiss() {
     localStorage.setItem("pwa-install-dismissed", "1");
-    setDismissed(true);
+    setDismissedThisSession(true);
     setPrompt(null);
   }
 

@@ -27,7 +27,7 @@ export function RoutineExercisePickerSheet({ open, onOpenChange, exercises, user
           <SheetTitle>Add Exercise</SheetTitle>
         </SheetHeader>
         <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-          <ExerciseList exercises={exercises} userId={userId} selectable onSelect={onSelect} />
+          <ExerciseList exercises={exercises} userId={userId} selectable selectLabel="Add to Routine" onSelect={onSelect} />
         </div>
       </SheetContent>
     </Sheet>

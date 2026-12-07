@@ -15,7 +15,7 @@ Routine authoring, scheduling, JSON import/export, deletion, volume visualizatio
 - `[routine-export-button.tsx:RoutineExportButton]` — Exports a routine to a downloadable `<slug>-routine.json` file via `exportRoutineToJSON` and `downloadJSON`.
 - `[routine-delete-button.tsx:RoutineDeleteButton]` — Confirmation `AlertDialog` button that deletes a routine from Supabase.
 - `[routine-list-with-filter.tsx:RoutineListWithFilter]` — Day-of-week filterable routine grid with links to view, edit, and start each routine.
-- `[weekly-schedule.tsx:WeeklySchedule]` — 7-day indicator strip (`Sun`–`Sat`) and list of routines scheduled for `new Date().getDay()`.
+- `[weekly-schedule.tsx:WeeklySchedule]` — 7-day indicator strip (`Sun`–`Sat`) and list of routines scheduled for the `today` prop (user-local weekday from `getUserLocalTime()`; not yet rendered by any page).
 - `[routine-volume-chart.tsx:RoutineVolumeChart]` — Recharts `LineChart` toggling between `"volume"` (`weightUnit`) and `"reps"` across sessions.
 - `[session-history-list.tsx:SessionHistoryList]` — Lists routine sessions with duration or active resume link based on `useWorkoutStore().activeWorkout`.
 

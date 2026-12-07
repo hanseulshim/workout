@@ -5,6 +5,7 @@ import { useWorkoutStore } from "@/store/workout-store";
 import { useRouter, usePathname } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Dumbbell, Trash2, ChevronRight } from "lucide-react";
+import { toast } from "sonner";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -33,15 +34,18 @@ export function ActiveWorkoutBanner() {
     try {
       if (activeWorkout.sessionId) {
         const supabase = createClient();
-        await supabase.from("workout_sessions").delete().eq("id", activeWorkout.sessionId);
+        const { error } = await supabase.from("workout_sessions").delete().eq("id", activeWorkout.sessionId);
+        if (error) throw error;
       }
     } catch (error) {
       console.error("Failed to delete workout session from DB:", error);
-    } finally {
-      endWorkout();
+      toast.error("Failed to discard workout. Please try again.");
       setDiscarding(false);
-      setDiscardConfirmOpen(false);
+      return;
     }
+    endWorkout();
+    setDiscarding(false);
+    setDiscardConfirmOpen(false);
   }
 
   return (
@@ -81,7 +85,7 @@ export function ActiveWorkoutBanner() {
           type="button"
           onClick={() => setDiscardConfirmOpen(true)}
           disabled={discarding}
-          className="shrink-0 p-1 rounded hover:bg-primary-foreground/20 transition-colors disabled:opacity-50"
+          className="shrink-0 flex h-8 w-8 items-center justify-center rounded hover:bg-primary-foreground/20 transition-colors disabled:opacity-50"
           aria-label="Discard workout"
         >
           <Trash2 className="h-4 w-4" />

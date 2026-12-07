@@ -164,5 +164,6 @@ export async function saveActiveWorkout(activeWorkout: ActiveWorkout, finishedAt
 
 export async function discardActiveWorkout(sessionId: string) {
   const supabase = createClient();
-  await supabase.from("workout_sessions").delete().eq("id", sessionId);
+  const { error } = await supabase.from("workout_sessions").delete().eq("id", sessionId);
+  if (error) throw error;
 }

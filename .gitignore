@@ -45,3 +45,11 @@ next-env.d.ts
 # personal training exports
 workout_sets_*.csv
 workout_summary_*.csv
+
+# next-pwa generated service worker (rebuilt on every build)
+public/sw.js
+public/sw.js.map
+public/workbox-*.js
+public/workbox-*.js.map
+public/swe-worker-*.js
+public/swe-worker-*.js.map

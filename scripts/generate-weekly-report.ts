@@ -108,7 +108,8 @@ async function main() {
   const DAY_LABELS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   
   // Group by day of week
-  const weeklySchedule: Record<string, any[]> = {
+  type Routine = NonNullable<typeof routines>[number];
+  const weeklySchedule: Record<string, Routine[]> = {
     "Sunday": [],
     "Monday": [],
     "Tuesday": [],

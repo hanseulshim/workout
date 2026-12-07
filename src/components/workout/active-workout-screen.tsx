@@ -96,7 +96,7 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
   } = useWorkoutStore();
 
   const [finishing, setFinishing] = useState(false);
-  const [loadingSession, setLoadingSession] = useState(false);
+  const [hydratedSessionId, setHydratedSessionId] = useState<string | null>(null);
   const [addExerciseOpen, setAddExerciseOpen] = useState(false);
   const [finishConfirmOpen, setFinishConfirmOpen] = useState(false);
   const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
@@ -108,18 +108,12 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
   const restTimerPausedByWorkout = useRef(false);
 
   useEffect(() => {
-    if (!sessionId) {
-      setLoadingSession(false);
-      return;
-    }
-    if (activeWorkout && activeWorkout.sessionId === sessionId) {
-      setLoadingSession(false);
-      return;
-    }
+    if (!sessionId) return;
+    if (useWorkoutStore.getState().activeWorkout?.sessionId === sessionId) return;
 
+    const targetSessionId = sessionId;
     let cancelled = false;
     async function hydrateSession() {
-      setLoadingSession(true);
       const supabase = createClient();
       const { data: session } = await supabase
         .from("workout_sessions")
@@ -130,10 +124,10 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
       if (cancelled) return;
 
       if (!session || session.finished_at !== null) {
-        if (activeWorkout?.sessionId === sessionId) {
+        if (useWorkoutStore.getState().activeWorkout?.sessionId === sessionId) {
           endWorkout();
         }
-        setLoadingSession(false);
+        setHydratedSessionId(targetSessionId);
         return;
       }
 
@@ -141,7 +135,7 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
       // notes, added/removed exercises, pause state and the rest timer.
       if (isWorkoutDraft(session.draft) && session.draft.workout.sessionId === session.id) {
         restoreWorkout(session.draft);
-        setLoadingSession(false);
+        setHydratedSessionId(targetSessionId);
         return;
       }
 
@@ -299,7 +293,7 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
         exercises: activeExercises,
       });
 
-      setLoadingSession(false);
+      setHydratedSessionId(targetSessionId);
     }
 
     void hydrateSession();
@@ -311,6 +305,7 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
   // Keep the DB snapshot of this workout current (debounced) so returning to the
   // app after local storage was cleared restores exactly what was on screen.
   const isCurrentSession = Boolean(sessionId && activeWorkout?.sessionId === sessionId);
+  const loadingSession = Boolean(sessionId) && !isCurrentSession && hydratedSessionId !== sessionId;
   useEffect(() => {
     if (!isCurrentSession || loadingSession) return undefined;
     const timeout = window.setTimeout(() => void syncWorkoutDraft(), DRAFT_SYNC_DELAY_MS);
@@ -464,7 +459,16 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
   const progress = totalSets > 0 ? (completedSets / totalSets) * 100 : 0;
 
   function handleAddExercise(selectedExercises: Exercise[]) {
-    selectedExercises.forEach((exercise) => {
+    const toAdd = selectedExercises.filter((e) => !activeWorkout?.exercises.some((x) => x.exerciseId === e.id));
+    if (toAdd.length < selectedExercises.length) {
+      toast.info(toAdd.length === 0 ? "Already in this workout" : "Some exercises already added");
+    }
+    if (toAdd.length === 0) {
+      setAddExerciseOpen(false);
+      return;
+    }
+
+    toAdd.forEach((exercise) => {
       addExercise({
         exerciseId: exercise.id,
         exerciseName: exercise.name,
@@ -491,9 +495,9 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
 
     setAddExerciseOpen(false);
     toast.success(
-      selectedExercises.length === 1
-        ? `${selectedExercises[0].name} added`
-        : `${selectedExercises.length} exercises added`,
+      toAdd.length === 1
+        ? `${toAdd[0].name} added`
+        : `${toAdd.length} exercises added`,
     );
   }
 
@@ -599,10 +603,13 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
       await discardActiveWorkout(currentWorkout.sessionId);
     } catch (error) {
       console.error("Failed to discard session in DB:", error);
-    } finally {
-      endWorkout();
-      router.push("/");
+      toast.error("Failed to discard workout. Please try again.");
+      setDiscarding(false);
+      return;
     }
+    endWorkout();
+    setDiscarding(false);
+    router.push("/");
   }
 
   return (
@@ -611,6 +618,7 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
         open={finishConfirmOpen}
         onOpenChange={setFinishConfirmOpen}
         completedSets={completedSets}
+        totalSets={totalSets}
         finishing={finishing}
         onConfirm={handleFinish}
       />
@@ -634,7 +642,7 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <div className="pb-4">
+      <div className={restTimer.active ? "pb-28" : "pb-4"}>
         <div className="sticky top-0 z-20 bg-background border-b border-border/40 shadow-sm px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] md:px-8 space-y-3">
           <ActiveWorkoutHeader
             name={activeWorkout.name}
@@ -652,15 +660,17 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
             onPauseToggle={handlePauseToggle}
             onMinimize={() => router.push("/")}
           />
-          {restTimer.active && (
+        </div>
+        {restTimer.active && (
+          <div className="fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-md animate-in fade-in slide-in-from-bottom-4 md:left-[calc(14rem+2rem)] md:right-8">
             <ActiveWorkoutRestTimer
               remainingSeconds={remainingSeconds}
               paused={restTimer.paused}
               onTogglePause={handleTimerToggle}
               onStop={stopRestTimer}
             />
-          )}
-        </div>
+          </div>
+        )}
         <div className="mt-4 px-4 md:px-8">
           <ActiveWorkoutExerciseGroups
             exercises={activeWorkout.exercises}

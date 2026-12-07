@@ -17,11 +17,10 @@ interface Routine {
 
 interface Props {
   routines: Routine[];
+  today: number; // 0=Sun, in the user's timezone
 }
 
-export function WeeklySchedule({ routines }: Props) {
-  const today = new Date().getDay(); // 0=Sun
-
+export function WeeklySchedule({ routines, today }: Props) {
   const byDay: Record<number, Routine[]> = {};
   for (const r of routines) {
     for (const d of r.days) {

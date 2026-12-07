@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
+import { getUserLocalDateLabel, getUserLocalTime } from "@/lib/user-time-server";
 import { WorkoutStartClient } from "@/components/workout/workout-start-client";
 export const metadata = { title: "Start Workout | Workout" };
 
@@ -96,6 +97,8 @@ export default async function WorkoutStartPage({
       }
     : null;
 
+  const [{ day: today }, dateLabel] = await Promise.all([getUserLocalTime(), getUserLocalDateLabel()]);
+
   return (
     <WorkoutStartClient
       routines={routines ?? []}
@@ -103,6 +106,8 @@ export default async function WorkoutStartPage({
       userId={user.id}
       lastSets={lastSets}
       personalBests={personalBests}
+      today={today}
+      defaultWorkoutName={`Workout ${dateLabel}`}
     />
   );
 }

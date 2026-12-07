@@ -34,7 +34,7 @@ export function WorkoutNotesInput({
       placeholder={placeholder}
       rows={1}
       className={cn(
-        "mt-1 w-full resize-none rounded-md border border-input bg-transparent px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring",
+        "mt-1 w-full resize-none rounded-md border border-input bg-transparent px-3 py-2 text-base md:text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring",
         className
       )}
       style={{ minHeight: "2.25rem" }}

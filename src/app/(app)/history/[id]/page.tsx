@@ -61,8 +61,20 @@ export default async function WorkoutDetailPage({ params }: { params: Promise<{ 
   const duration = session.finished_at
     ? differenceInMinutes(new Date(session.finished_at), new Date(session.started_at))
     : null;
-  const totalVolume = (sets ?? []).reduce((sum, setItem) => sum + (setItem.weight ?? 0) * (setItem.reps ?? 0), 0);
   const volumeUnit = (sets ?? []).find((setItem) => setItem.weight != null)?.weight_unit ?? "lbs";
+  const KG_TO_LBS = 2.20462;
+  const totalVolume = Math.round(
+    (sets ?? []).reduce((sum, setItem) => {
+      const weight = setItem.weight ?? 0;
+      const convertedWeight =
+        setItem.weight_unit === volumeUnit
+          ? weight
+          : setItem.weight_unit === "kg"
+            ? weight * KG_TO_LBS
+            : weight / KG_TO_LBS;
+      return sum + convertedWeight * (setItem.reps ?? 0);
+    }, 0)
+  );
 
   return (
     <div className="space-y-4">

@@ -71,6 +71,10 @@ export default async function DashboardPage() {
               </CardContent>
             </Card>
           ))}
+          <Link href="/workout/start" className={cn(buttonVariants({ variant: "outline" }), "w-full")}>
+            <Plus className="mr-2 h-4 w-4" />
+            Start empty workout
+          </Link>
         </section>
       ) : (
         <div className="grid grid-cols-2 gap-3">
@@ -86,7 +90,7 @@ export default async function DashboardPage() {
       )}
 
       <div className="grid gap-6 md:grid-cols-2">
-        {routines.length > 0 && (
+        {otherRoutines.length > 0 && (
           <section className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">My Routines</h2>

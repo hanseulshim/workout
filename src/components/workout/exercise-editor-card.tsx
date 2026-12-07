@@ -53,7 +53,7 @@ export function ExerciseEditorCard({
             <button
               {...attributes}
               {...listeners}
-              className="touch-none cursor-grab active:cursor-grabbing p-1 shrink-0 text-muted-foreground hover:text-foreground transition-colors"
+              className="touch-none cursor-grab active:cursor-grabbing flex h-9 w-7 items-center justify-center -ml-1 shrink-0 text-muted-foreground hover:text-foreground transition-colors"
               tabIndex={-1}
               aria-label="Drag to reorder"
             >

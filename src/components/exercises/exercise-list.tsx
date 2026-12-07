@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import Image from "next/image";
 import { Input } from "@/components/ui/input";
 import { Badge, badgeVariants } from "@/components/ui/badge";
@@ -59,6 +59,7 @@ interface Props {
   userId: string;
   onSelect?: (exercises: Exercise[]) => void;
   selectable?: boolean;
+  selectLabel?: string;
 }
 
 function Section({ label, children }: { label: string; children: React.ReactNode }) {
@@ -70,7 +71,76 @@ function Section({ label, children }: { label: string; children: React.ReactNode
   );
 }
 
-export function ExerciseList({ exercises: initial, userId, onSelect, selectable = false }: Props) {
+function ExerciseRow({ ex, isSelected, selectable, onToggle, onOpenDetail }: {
+  ex: Exercise;
+  isSelected: boolean;
+  selectable: boolean;
+  onToggle: (ex: Exercise) => void;
+  onOpenDetail: (ex: Exercise) => void;
+}) {
+  return (
+    <Card
+      className={cn(
+        "cursor-pointer transition-colors",
+        selectable
+          ? isSelected
+            ? "bg-primary/10 border-primary/40 hover:bg-primary/15"
+            : "hover:bg-muted/50 active:bg-muted"
+          : "hover:bg-muted/50 active:bg-muted",
+      )}
+      onClick={() => {
+        if (selectable) onToggle(ex);
+        else onOpenDetail(ex);
+      }}
+    >
+      <CardContent className="flex items-center gap-3 py-3">
+        <div className="shrink-0 w-10 h-10 rounded overflow-hidden bg-muted flex items-center justify-center relative">
+          {ex.gif_url ? (
+            <Image
+              src={ex.gif_url}
+              alt={ex.name}
+              width={40}
+              height={40}
+              loading="lazy"
+              sizes="40px"
+              unoptimized
+              className="object-cover w-full h-full"
+            />
+          ) : (
+            <Dumbbell className="h-4 w-4 text-muted-foreground" />
+          )}
+          {isSelected && (
+            <div className="absolute inset-0 bg-primary/80 flex items-center justify-center">
+              <Check className="h-5 w-5 text-primary-foreground" />
+            </div>
+          )}
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="font-medium text-sm truncate">{ex.name}</p>
+          <p className="text-xs text-muted-foreground">
+            {muscleLabel(ex.muscle_group)}{" · "}{EQUIPMENT_TYPES.find(e => e.value === ex.equipment_type)?.label ?? ex.equipment_type}
+          </p>
+        </div>
+        <div className="flex items-center gap-1 shrink-0">
+          <Badge variant="outline" className="text-xs hidden sm:inline-flex">
+            {LOG_TYPES.find(t => t.value === ex.log_type)?.label ?? ex.log_type}
+          </Badge>
+          {ex.is_custom && <Badge variant="secondary" className="text-xs">Custom</Badge>}
+          <button
+            type="button"
+            className="flex h-9 w-9 items-center justify-center rounded-md hover:bg-muted text-muted-foreground"
+            aria-label={`View details for ${ex.name}`}
+            onClick={(e) => { e.stopPropagation(); onOpenDetail(ex); }}
+          >
+            <Info className="h-4 w-4" />
+          </button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+export function ExerciseList({ exercises: initial, userId, onSelect, selectable = false, selectLabel = "Add to Workout" }: Props) {
   const [exercises, setExercises] = useState(initial);
   const [search, setSearch] = useState("");
   const [muscleFilter, setMuscleFilter] = useState<MuscleGroup | "all">("all");
@@ -91,6 +161,7 @@ export function ExerciseList({ exercises: initial, userId, onSelect, selectable 
   const [newGifUrl, setNewGifUrl] = useState("");
   const [saving, setSaving] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const savedScrollY = useRef(0);
 
   useEffect(() => {
     if (!userId) return;
@@ -148,6 +219,27 @@ export function ExerciseList({ exercises: initial, userId, onSelect, selectable 
     [isFiltering, filtered, recentIds]
   );
 
+  // Page mode only: the window scrolls, so remember/restore position across views.
+  function saveScroll() {
+    if (!selectable && view === "list") savedScrollY.current = window.scrollY;
+  }
+
+  useLayoutEffect(() => {
+    if (selectable) return;
+    if (view === "list") {
+      window.scrollTo(0, savedScrollY.current);
+      const raf = requestAnimationFrame(() => window.scrollTo(0, savedScrollY.current));
+      return () => cancelAnimationFrame(raf);
+    }
+    window.scrollTo(0, 0);
+  }, [view, selectable]);
+
+  function openDetail(ex: Exercise) {
+    saveScroll();
+    setDetailExercise(ex);
+    setView("detail");
+  }
+
   function goBack() {
     setView("list");
     setDetailExercise(null);
@@ -166,70 +258,6 @@ export function ExerciseList({ exercises: initial, userId, onSelect, selectable 
     const chosen = exercises.filter((ex) => selectedIds.has(ex.id));
     onSelect?.(chosen);
     setSelectedIds(new Set());
-  }
-
-  function ExerciseCard({ ex }: { ex: Exercise }) {
-    const isSelected = selectedIds.has(ex.id);
-    return (
-      <Card
-        className={cn(
-          "cursor-pointer transition-colors",
-          selectable
-            ? isSelected
-              ? "bg-primary/10 border-primary/40 hover:bg-primary/15"
-              : "hover:bg-muted/50 active:bg-muted"
-            : "hover:bg-muted/50 active:bg-muted",
-        )}
-        onClick={() => {
-          if (selectable) toggleSelect(ex);
-          else { setDetailExercise(ex); setView("detail"); }
-        }}
-      >
-        <CardContent className="flex items-center gap-3 py-3">
-          <div className="shrink-0 w-10 h-10 rounded overflow-hidden bg-muted flex items-center justify-center relative">
-            {ex.gif_url ? (
-              <Image
-                src={ex.gif_url}
-                alt={ex.name}
-                width={40}
-                height={40}
-                loading="lazy"
-                sizes="40px"
-                unoptimized
-                className="object-cover w-full h-full"
-              />
-            ) : (
-              <Dumbbell className="h-4 w-4 text-muted-foreground" />
-            )}
-            {isSelected && (
-              <div className="absolute inset-0 bg-primary/80 flex items-center justify-center">
-                <Check className="h-5 w-5 text-primary-foreground" />
-              </div>
-            )}
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="font-medium text-sm truncate">{ex.name}</p>
-            <p className="text-xs text-muted-foreground">
-              {muscleLabel(ex.muscle_group)}{" · "}{EQUIPMENT_TYPES.find(e => e.value === ex.equipment_type)?.label ?? ex.equipment_type}
-            </p>
-          </div>
-          <div className="flex items-center gap-1 shrink-0">
-            <Badge variant="outline" className="text-xs hidden sm:inline-flex">
-              {LOG_TYPES.find(t => t.value === ex.log_type)?.label ?? ex.log_type}
-            </Badge>
-            {ex.is_custom && <Badge variant="secondary" className="text-xs">Custom</Badge>}
-            <button
-              type="button"
-              className="ml-1 p-1 rounded-md hover:bg-muted text-muted-foreground"
-              aria-label={`View details for ${ex.name}`}
-              onClick={(e) => { e.stopPropagation(); setDetailExercise(ex); setView("detail"); }}
-            >
-              <Info className="h-4 w-4" />
-            </button>
-          </div>
-        </CardContent>
-      </Card>
-    );
   }
 
   async function handleAddExercise(e: React.FormEvent) {
@@ -406,7 +434,7 @@ export function ExerciseList({ exercises: initial, userId, onSelect, selectable 
               variant={isSelected ? "secondary" : "default"}
               onClick={() => toggleSelect(ex)}
             >
-              {isSelected ? <><Check className="h-4 w-4 mr-2" />Selected — tap to remove</> : "Add to Workout"}
+              {isSelected ? <><Check className="h-4 w-4 mr-2" />Selected — tap to remove</> : selectLabel}
             </Button>
           </div>
         )}
@@ -555,6 +583,12 @@ export function ExerciseList({ exercises: initial, userId, onSelect, selectable 
   // ── Exercise list view (default) ─────────────────────────────────────────
   return (
     <div className="flex flex-col h-full">
+      <div
+        className={cn(
+          "shrink-0",
+          !selectable && "sticky z-30 bg-background top-[var(--app-sticky-h,0px)] -mx-4 px-4 md:-mx-8 md:px-8",
+        )}
+      >
       {/* Search + add button */}
       <div className={cn("flex gap-2 pt-3 pb-2 shrink-0", selectable && "px-4")}>
         <div className="relative flex-1">
@@ -566,7 +600,7 @@ export function ExerciseList({ exercises: initial, userId, onSelect, selectable 
             className="pl-9"
           />
         </div>
-        <Button variant="outline" size="icon" aria-label="Add exercise" onClick={() => setView("add")}>
+        <Button variant="outline" size="icon" aria-label="Add exercise" onClick={() => { saveScroll(); setView("add"); }}>
           <Plus className="h-4 w-4" />
         </Button>
       </div>
@@ -578,7 +612,7 @@ export function ExerciseList({ exercises: initial, userId, onSelect, selectable 
           aria-pressed={muscleFilter === "all"}
           className={cn(
             badgeVariants({ variant: muscleFilter === "all" ? "default" : "outline" }),
-            "cursor-pointer shrink-0"
+            "cursor-pointer shrink-0 h-8 px-3"
           )}
           onClick={() => setMuscleFilter("all")}
         >
@@ -591,13 +625,14 @@ export function ExerciseList({ exercises: initial, userId, onSelect, selectable 
             aria-pressed={muscleFilter === m}
             className={cn(
               badgeVariants({ variant: muscleFilter === m ? "default" : "outline" }),
-              "cursor-pointer shrink-0"
+              "cursor-pointer shrink-0 h-8 px-3"
             )}
             onClick={() => setMuscleFilter(m)}
           >
             {muscleLabel(m)}
           </button>
         ))}
+      </div>
       </div>
 
       {/* Exercise list */}
@@ -608,23 +643,23 @@ export function ExerciseList({ exercises: initial, userId, onSelect, selectable 
           <p className="text-muted-foreground text-sm text-center py-8">No exercises found.</p>
         ) : isFiltering ? (
           <div className="space-y-1 py-2">
-            {allExercises.map((ex) => <ExerciseCard key={ex.id} ex={ex} />)}
+            {allExercises.map((ex) => <ExerciseRow key={ex.id} ex={ex} isSelected={selectedIds.has(ex.id)} selectable={selectable} onToggle={toggleSelect} onOpenDetail={openDetail} />)}
           </div>
         ) : (
           <div className="pb-4">
             {recentExercises.length > 0 && (
               <Section label="Recent">
-                {recentExercises.map((ex) => <ExerciseCard key={ex.id} ex={ex} />)}
+                {recentExercises.map((ex) => <ExerciseRow key={ex.id} ex={ex} isSelected={selectedIds.has(ex.id)} selectable={selectable} onToggle={toggleSelect} onOpenDetail={openDetail} />)}
               </Section>
             )}
             {customExercises.length > 0 && (
               <Section label="My Exercises">
-                {customExercises.map((ex) => <ExerciseCard key={ex.id} ex={ex} />)}
+                {customExercises.map((ex) => <ExerciseRow key={ex.id} ex={ex} isSelected={selectedIds.has(ex.id)} selectable={selectable} onToggle={toggleSelect} onOpenDetail={openDetail} />)}
               </Section>
             )}
             {allExercises.length > 0 && (
               <Section label="All Exercises">
-                {allExercises.map((ex) => <ExerciseCard key={ex.id} ex={ex} />)}
+                {allExercises.map((ex) => <ExerciseRow key={ex.id} ex={ex} isSelected={selectedIds.has(ex.id)} selectable={selectable} onToggle={toggleSelect} onOpenDetail={openDetail} />)}
               </Section>
             )}
           </div>

@@ -66,7 +66,7 @@ export function WorkoutDurationEditor({ sessionId, startedAt, initialDurationMin
           value={value}
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={handleKeyDown}
-          className="w-16 rounded border border-input bg-background px-1.5 py-0.5 text-xs tabular-nums focus:outline-none focus:ring-1 focus:ring-ring"
+          className="w-20 rounded border border-input bg-background px-1.5 py-0.5 text-base md:text-xs tabular-nums focus:outline-none focus:ring-1 focus:ring-ring"
           disabled={saving}
         />
         <span className="text-xs text-muted-foreground">min</span>

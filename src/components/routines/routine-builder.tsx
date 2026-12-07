@@ -92,7 +92,7 @@ export function RoutineBuilder({ exercises, userId, routine }: Props) {
         sets: defaultSets(3),
         supersetId: null,
         notes: "",
-        restSeconds: 0,
+        restSeconds: 90,
       })),
     ]);
     setAddOpen(false);
