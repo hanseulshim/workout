@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { LogType, WeightUnit } from "@/types/database";
+import { toKg, type PersonalBest } from "@/lib/personal-bests";
 
 export interface ActiveSet {
   id: string;
@@ -21,7 +22,8 @@ export interface ActiveExercise {
   supersetId: string | null;
   restSeconds: number;
   notes: string;
-  bestWeight: number | null;
+  /** All-time bests from previously finished sessions (baseline for PR detection; null = no history). */
+  bestWeightKg: number | null;
   bestReps: number | null;
   bestDuration: number | null;
   sets: ActiveSet[];
@@ -84,6 +86,8 @@ interface WorkoutStore {
   pauseRestTimer: () => void;
   stopRestTimer: () => void;
   clearPr: () => void;
+  /** Fill in all-time bests (e.g. after loading history for a resumed workout or an added exercise). */
+  setPersonalBests: (bests: Record<string, PersonalBest>) => void;
   linkSuperset: (exerciseId1: string, exerciseId2: string) => void;
   unlinkSuperset: (exerciseId: string) => void;
 }
@@ -102,6 +106,63 @@ function parsePositiveInt(value: string) {
 function parseNonNegativeFloat(value: string) {
   const parsed = Number.parseFloat(value);
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+}
+
+/** v2 drafts stored `bestWeight` in an unknown unit; assume the unit the exercise's sets use. */
+function migrateBestWeight(workout: ActiveWorkout | null | undefined): ActiveWorkout | null {
+  if (!workout) return null;
+  return {
+    ...workout,
+    exercises: workout.exercises.map((current) => {
+      const exercise = current as ActiveExercise & { bestWeight?: number | null };
+      if (exercise.bestWeightKg !== undefined) return exercise;
+      const { bestWeight, ...rest } = exercise;
+      const unit = exercise.sets[0]?.weightUnit ?? "lbs";
+      return { ...rest, bestWeightKg: bestWeight == null ? null : toKg(bestWeight, unit) };
+    }),
+  };
+}
+
+const PR_EPSILON = 1e-6;
+
+/**
+ * Returns a PR label when completing `target` beats both the all-time best from
+ * finished sessions and every other set already completed this session. No history
+ * means no PR, so a first-ever session doesn't fire a toast on every set.
+ */
+function detectPr(exercise: ActiveExercise, target: ActiveSet): string | null {
+  const others = exercise.sets.filter((setItem) => setItem.completed && setItem.id !== target.id);
+  const maxOf = (values: Array<number | null>, baseline: number | null) =>
+    values.reduce<number | null>((max, value) => (value !== null && (max === null || value > max) ? value : max), baseline);
+
+  if (exercise.logType === "weight_reps" || exercise.logType === "weighted_bodyweight") {
+    const weight = parseNonNegativeFloat(target.weight);
+    if (weight === null || exercise.bestWeightKg === null) return null;
+    const threshold = maxOf(
+      others.map((setItem) => {
+        const w = parseNonNegativeFloat(setItem.weight);
+        return w === null ? null : toKg(w, setItem.weightUnit);
+      }),
+      exercise.bestWeightKg,
+    )!;
+    return toKg(weight, target.weightUnit) > threshold + PR_EPSILON ? `${formatWeight(weight)} ${target.weightUnit}` : null;
+  }
+
+  if (exercise.logType === "bodyweight_reps") {
+    const reps = parsePositiveInt(target.reps);
+    if (reps === null || exercise.bestReps === null) return null;
+    const threshold = maxOf(others.map((setItem) => parsePositiveInt(setItem.reps)), exercise.bestReps)!;
+    return reps > threshold ? `${reps} reps` : null;
+  }
+
+  if (exercise.logType === "duration") {
+    const duration = parsePositiveInt(target.durationSeconds);
+    if (duration === null || exercise.bestDuration === null) return null;
+    const threshold = maxOf(others.map((setItem) => parsePositiveInt(setItem.durationSeconds)), exercise.bestDuration)!;
+    return duration > threshold ? `${duration}s` : null;
+  }
+
+  return null;
 }
 
 function formatWeight(value: number) {
@@ -205,7 +266,7 @@ export const useWorkoutStore = create<WorkoutStore>()(
         // rather than restored, so the chime doesn't fire on return.
         const timerExpired = timer.active && !timer.paused && timer.endsAt !== null && timer.endsAt <= Date.now();
         set({
-          activeWorkout: draft.workout,
+          activeWorkout: migrateBestWeight(draft.workout),
           workoutPaused: draft.workoutPaused,
           totalPausedMs: draft.totalPausedMs,
           pausedAt: draft.workoutPaused ? draft.pausedAt ?? Date.now() : null,
@@ -354,53 +415,17 @@ export const useWorkoutStore = create<WorkoutStore>()(
           const exercises = state.activeWorkout.exercises.map((currentExercise) => {
             if (currentExercise.exerciseId !== exerciseId) return currentExercise;
 
-            let bestWeight = currentExercise.bestWeight;
-            let bestReps = currentExercise.bestReps;
-            let bestDuration = currentExercise.bestDuration;
-
-            const sets = currentExercise.sets.map((currentSet) => {
-              if (currentSet.id !== setId) return currentSet;
-              if (!completing) return { ...currentSet, completed: false };
-
-              const weight = parseNonNegativeFloat(currentSet.weight);
-              const reps = parsePositiveInt(currentSet.reps);
-              const duration = parsePositiveInt(currentSet.durationSeconds);
-
-              if (["weight_reps", "weighted_bodyweight"].includes(currentExercise.logType) && weight !== null) {
-                if (bestWeight === null || weight > bestWeight) {
-                  bestWeight = weight;
-                  nextPr = {
-                    exerciseName: currentExercise.exerciseName,
-                    value: `${formatWeight(weight)} ${currentSet.weightUnit}`,
-                  };
-                }
-              } else if (currentExercise.logType === "bodyweight_reps" && reps !== null) {
-                if (bestReps === null || reps > bestReps) {
-                  bestReps = reps;
-                  nextPr = {
-                    exerciseName: currentExercise.exerciseName,
-                    value: `${reps} reps`,
-                  };
-                }
-              } else if (currentExercise.logType === "duration" && duration !== null) {
-                if (bestDuration === null || duration > bestDuration) {
-                  bestDuration = duration;
-                  nextPr = {
-                    exerciseName: currentExercise.exerciseName,
-                    value: `${duration}s`,
-                  };
-                }
-              }
-
-              return { ...currentSet, completed: true };
-            });
+            const target = currentExercise.sets.find((currentSet) => currentSet.id === setId);
+            if (completing && target) {
+              const pr = detectPr(currentExercise, target);
+              if (pr) nextPr = { exerciseName: currentExercise.exerciseName, value: pr };
+            }
 
             return {
               ...currentExercise,
-              bestWeight,
-              bestReps,
-              bestDuration,
-              sets,
+              sets: currentExercise.sets.map((currentSet) =>
+                currentSet.id === setId ? { ...currentSet, completed: completing } : currentSet
+              ),
             };
           });
 
@@ -514,6 +539,22 @@ export const useWorkoutStore = create<WorkoutStore>()(
 
       clearPr: () => set({ newPr: null }),
 
+      setPersonalBests: (bests) =>
+        set((state) => {
+          if (!state.activeWorkout) return {};
+          return {
+            activeWorkout: {
+              ...state.activeWorkout,
+              exercises: state.activeWorkout.exercises.map((exercise) => {
+                const best = bests[exercise.exerciseId];
+                return best
+                  ? { ...exercise, bestWeightKg: best.weightKg, bestReps: best.reps, bestDuration: best.duration }
+                  : exercise;
+              }),
+            },
+          };
+        }),
+
       linkSuperset: (exerciseId1, exerciseId2) =>
         set((state) => {
           if (!state.activeWorkout) return {};
@@ -557,12 +598,13 @@ export const useWorkoutStore = create<WorkoutStore>()(
     }),
     {
       name: "active-workout",
-      version: 2,
+      version: 3,
       migrate: (state) => {
         const s = state as Record<string, unknown>;
         const workoutPaused = (s?.workoutPaused as boolean | undefined) ?? false;
         return {
           ...(s ?? {}),
+          activeWorkout: migrateBestWeight(s?.activeWorkout as ActiveWorkout | null | undefined),
           workoutPaused,
           totalPausedMs: (s?.totalPausedMs as number | undefined) ?? 0,
           // Preserve pausedAt only if the workout was actually paused

@@ -50,18 +50,11 @@ interface RoutineWithExercises extends Routine {
   }>;
 }
 
-interface PersonalBest {
-  weight: number | null;
-  reps: number | null;
-  duration: number | null;
-}
-
 interface Props {
   routines: Routine[];
   preselectedRoutine: RoutineWithExercises | null;
   userId: string;
   lastSets: LastSet[];
-  personalBests: Record<string, PersonalBest>;
   today: number;
   defaultWorkoutName: string;
 }
@@ -90,7 +83,7 @@ function RoutineRow({ routine, router }: { routine: Routine; router: ReturnType<
   );
 }
 
-export function WorkoutStartClient({ routines, preselectedRoutine, userId, lastSets, personalBests, today, defaultWorkoutName }: Props) {
+export function WorkoutStartClient({ routines, preselectedRoutine, userId, lastSets, today, defaultWorkoutName }: Props) {
   const router = useRouter();
   const { startWorkout, defaultWeightUnit, activeWorkout, endWorkout } = useWorkoutStore();
   const [workoutName, setWorkoutName] = useState(
@@ -216,7 +209,6 @@ export function WorkoutStartClient({ routines, preselectedRoutine, userId, lastS
         const logType = (routineExercise.exercises?.log_type ?? "weight_reps") as LogType;
         const setTemplates: Array<{ reps: string; weight?: string }> = routineExercise.set_targets
           ?? Array.from({ length: routineExercise.default_sets }, () => ({ reps: routineExercise.default_reps?.toString() ?? "" }));
-        const best = personalBests[routineExercise.exercise_id] ?? { weight: null, reps: null, duration: null };
         const isDuration = logType === "duration";
 
         return {
@@ -227,9 +219,10 @@ export function WorkoutStartClient({ routines, preselectedRoutine, userId, lastS
           supersetId: routineExercise.superset_id ?? null,
           restSeconds: routineExercise.rest_seconds ?? 90,
           notes: routineExercise.notes ?? "",
-          bestWeight: best.weight,
-          bestReps: best.reps,
-          bestDuration: best.duration,
+          // Filled in by the active workout screen once history loads.
+          bestWeightKg: null,
+          bestReps: null,
+          bestDuration: null,
           sets: setTemplates.map((setTemplate, index) => {
             const previousSet = index >= 0 && index < previousSets.length ? previousSets[index] : undefined;
             return {

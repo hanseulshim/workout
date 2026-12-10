@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
+import { toKg } from "@/lib/personal-bests";
 import {
   buildWorkoutDraft,
   isWorkoutDraft,
@@ -16,7 +17,7 @@ function makeExercise(overrides: Partial<ActiveExercise> = {}): ActiveExercise {
     supersetId: null,
     restSeconds: 90,
     notes: "",
-    bestWeight: 185,
+    bestWeightKg: toKg(185, "lbs"),
     bestReps: null,
     bestDuration: null,
     sets: [
@@ -75,9 +76,57 @@ describe("useWorkoutStore", () => {
 
     const state = useWorkoutStore.getState();
     expect(state.newPr).toEqual({ exerciseName: "Bench Press", value: "200 lbs" });
-    expect(state.activeWorkout?.exercises[0].bestWeight).toBe(200);
+    // The baseline is all-time history and is never mutated by in-session sets.
+    expect(state.activeWorkout?.exercises[0].bestWeightKg).toBeCloseTo(toKg(185, "lbs"));
     expect(state.restTimer.active).toBe(true);
     expect(state.restTimer.seconds).toBe(90);
+  });
+
+  test("PRs compare against history and earlier sets this session, across units", () => {
+    const set = (id: string, weight: string, weightUnit: "kg" | "lbs" = "lbs") => ({
+      id, setNumber: 1, reps: "5", weight, weightUnit, isBodyweight: false, durationSeconds: "", completed: false,
+    });
+    useWorkoutStore.getState().startWorkout(makeWorkout([
+      makeExercise({ sets: [set("a", "180"), set("b", "190"), set("c", "190"), set("d", "85", "kg")] }),
+    ]));
+    const store = useWorkoutStore.getState;
+
+    store().toggleSetComplete("ex-1", "a");
+    expect(store().newPr).toBeNull(); // below 185 lbs
+
+    store().toggleSetComplete("ex-1", "b");
+    expect(store().newPr?.value).toBe("190 lbs");
+    store().clearPr();
+
+    store().toggleSetComplete("ex-1", "c");
+    expect(store().newPr).toBeNull(); // ties 190 from this session
+
+    store().toggleSetComplete("ex-1", "d");
+    expect(store().newPr).toBeNull(); // 85 kg ≈ 187 lbs < 190 lbs
+  });
+
+  test("unchecking a PR set lets the next set reclaim it; no history means no PR", () => {
+    const set = (id: string, weight: string) => ({
+      id, setNumber: 1, reps: "5", weight, weightUnit: "lbs" as const, isBodyweight: false, durationSeconds: "", completed: false,
+    });
+    useWorkoutStore.getState().startWorkout(makeWorkout([
+      makeExercise({ sets: [set("a", "200"), set("b", "195")] }),
+      makeExercise({ exerciseId: "ex-2", bestWeightKg: null, sets: [set("c", "500")] }),
+    ]));
+    const store = useWorkoutStore.getState;
+
+    store().toggleSetComplete("ex-1", "a");
+    store().clearPr();
+    store().toggleSetComplete("ex-1", "a"); // uncheck
+    store().toggleSetComplete("ex-1", "b");
+    expect(store().newPr?.value).toBe("195 lbs");
+    store().clearPr();
+
+    store().toggleSetComplete("ex-2", "c");
+    expect(store().newPr).toBeNull();
+
+    store().setPersonalBests({ "ex-2": { weightKg: 100, reps: null, duration: null } });
+    expect(store().activeWorkout?.exercises[1].bestWeightKg).toBe(100);
   });
 
   test("addSet and removeSet maintain contiguous 1-based set numbering", () => {

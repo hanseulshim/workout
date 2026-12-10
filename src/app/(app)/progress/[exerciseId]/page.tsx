@@ -5,6 +5,7 @@ import { ChevronLeft } from "lucide-react";
 import { ProgressCharts } from "@/components/progress/progress-charts";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { fetchPersonalBests } from "@/lib/personal-bests";
 export const metadata = { title: "Exercise Progress | Workout" };
 
 export default async function ExerciseProgressPage({ params }: { params: Promise<{ exerciseId: string }> }) {
@@ -22,13 +23,17 @@ export default async function ExerciseProgressPage({ params }: { params: Promise
   if (!exercise) notFound();
 
   // Fetch the newest 200 sets, then flip to chronological order for the charts.
-  const { data: latestSets } = await supabase
-    .from("workout_sets")
-    .select("id, weight, reps, duration_seconds, completed_at, weight_unit, is_bodyweight, workout_sessions!inner(started_at, user_id)")
-    .eq("exercise_id", exerciseId)
-    .eq("workout_sessions.user_id", user.id)
-    .order("completed_at", { ascending: false })
-    .limit(200);
+  const [{ data: latestSets }, bests] = await Promise.all([
+    supabase
+      .from("workout_sets")
+      .select("id, weight, reps, duration_seconds, completed_at, weight_unit, is_bodyweight, workout_sessions!inner(started_at, user_id)")
+      .eq("exercise_id", exerciseId)
+      .eq("workout_sessions.user_id", user.id)
+      .order("completed_at", { ascending: false })
+      .limit(200),
+    // All-time record across every finished session, not just the charted 200 sets.
+    fetchPersonalBests(supabase, user.id, [exerciseId]),
+  ]);
   const sets = (latestSets ?? []).reverse();
 
   return (
@@ -40,7 +45,7 @@ export default async function ExerciseProgressPage({ params }: { params: Promise
         <h1 className="text-xl font-bold">{exercise.name}</h1>
       </div>
       <p className="text-xs text-muted-foreground">Showing the latest 200 logged sets for readability.</p>
-      <ProgressCharts sets={sets} />
+      <ProgressCharts sets={sets} best={bests[exerciseId] ?? null} />
     </div>
   );
 }

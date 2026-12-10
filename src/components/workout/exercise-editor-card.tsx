@@ -85,7 +85,7 @@ export function ExerciseEditorCard({
                   />
                 </div>
               )}
-              <CardTitle className="text-base truncate">{name}</CardTitle>
+              <CardTitle className="min-w-0 truncate text-base">{name}</CardTitle>
               {completedCount !== undefined && setsCount > 0 && (
                 allDone ? (
                   <Badge className="text-xs shrink-0 bg-primary text-primary-foreground border-0">

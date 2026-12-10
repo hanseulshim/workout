@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
 import { Trophy } from "lucide-react";
 import { useMemo } from "react";
+import { reduceBests, type PersonalBest } from "@/lib/personal-bests";
 
 interface SetRow {
   id: string;
@@ -32,6 +33,8 @@ function sessionDate(s: SetRow): string {
 
 interface Props {
   sets: SetRow[];
+  /** All-time bests from finished sessions; falls back to the charted sets when absent. */
+  best: PersonalBest | null;
 }
 
 interface DayData {
@@ -68,10 +71,10 @@ function SetsTooltip({ active, payload }: { active?: boolean; payload?: Array<{ 
   );
 }
 
-export function ProgressCharts({ sets }: Props) {
-  const { data, allTimeMax, allTimeMaxReps, allTimeMaxDuration, bestWeightSet, hasWeight, hasDuration } = useMemo(() => {
+export function ProgressCharts({ sets, best }: Props) {
+  const { data, allTimeMaxReps, allTimeMaxDuration, bestWeightSet, hasWeight, hasDuration } = useMemo(() => {
     if (sets.length === 0) {
-      return { data: [], allTimeMax: 0, allTimeMaxReps: 0, allTimeMaxDuration: 0, bestWeightSet: null, hasWeight: false, hasDuration: false };
+      return { data: [], allTimeMaxReps: 0, allTimeMaxDuration: 0, bestWeightSet: null, hasWeight: false, hasDuration: false };
     }
 
     // Group by calendar day (keyed with the year so e.g. Dec 4 of different
@@ -109,20 +112,9 @@ export function ProgressCharts({ sets }: Props) {
     const hasDurationVal = !hasWeightVal && sets.some((s) => s.duration_seconds);
     return {
       data: computed,
-      allTimeMax: Math.max(...computed.map((d) => d.maxWeight)),
       allTimeMaxReps: Math.max(...computed.map((d) => d.maxReps)),
       allTimeMaxDuration: Math.max(...computed.map((d) => d.maxDuration)),
-      bestWeightSet: sets.reduce<SetRow | null>((best, setRow) => {
-        if (setRow.weight == null) return best;
-        if (
-          !best ||
-          (best.weight ?? 0) < setRow.weight ||
-          ((best.weight ?? 0) === setRow.weight && (best.reps ?? 0) < (setRow.reps ?? 0))
-        ) {
-          return setRow;
-        }
-        return best;
-      }, null),
+      bestWeightSet: reduceBests(sets.map((setRow) => ({ ...setRow, exercise_id: "x" }))).x?.weightSet ?? null,
       hasWeight: hasWeightVal,
       hasDuration: hasDurationVal,
     };
@@ -143,6 +135,7 @@ export function ProgressCharts({ sets }: Props) {
   }
 
   const chartColor = "var(--primary)";
+  const weightRecord = best?.weightSet ?? bestWeightSet;
 
   return (
     <div className="space-y-4">
@@ -150,11 +143,11 @@ export function ProgressCharts({ sets }: Props) {
       <div className="flex gap-2 flex-wrap">
         <Badge className="flex items-center gap-1">
           <Trophy className="h-3 w-3" />
-          {hasWeight
-            ? `Best: ${allTimeMax} ${bestWeightSet?.weight_unit ?? "lbs"}${bestWeightSet?.reps != null ? ` × ${bestWeightSet.reps} reps` : ""}`
+          {hasWeight && weightRecord
+            ? `Best: ${weightRecord.weight} ${weightRecord.unit}${weightRecord.reps != null ? ` × ${weightRecord.reps} reps` : ""}`
             : hasDuration
-              ? `Best hold: ${formatDuration(allTimeMaxDuration)}`
-              : `Best: ${allTimeMaxReps} reps`}
+              ? `Best hold: ${formatDuration(Math.max(best?.duration ?? 0, allTimeMaxDuration))}`
+              : `Best: ${Math.max(best?.reps ?? 0, allTimeMaxReps)} reps`}
         </Badge>
       </div>
 

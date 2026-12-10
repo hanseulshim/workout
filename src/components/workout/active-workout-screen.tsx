@@ -34,6 +34,7 @@ import {
   type RestTimerState,
 } from "@/store/workout-store";
 import { keepAudioAlive, playRestChime, unlockAudio } from "@/lib/audio";
+import { EMPTY_BEST, fetchPersonalBests } from "@/lib/personal-bests";
 import type { Exercise, LogType } from "@/types/database";
 
 const DRAFT_SYNC_DELAY_MS = 1000;
@@ -88,6 +89,7 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
     defaultWeightUnit,
     newPr,
     clearPr,
+    setPersonalBests,
     workoutPaused,
     totalPausedMs,
     pausedAt,
@@ -249,7 +251,7 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
             supersetId: re.superset_id ?? null,
             restSeconds: re.rest_seconds ?? 90,
             notes: re.notes ?? "",
-            bestWeight: null,
+            bestWeightKg: null,
             bestReps: null,
             bestDuration: null,
             sets,
@@ -269,7 +271,7 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
           supersetId: null,
           restSeconds: 90,
           notes: "",
-          bestWeight: null,
+          bestWeightKg: null,
           bestReps: null,
           bestDuration: null,
           sets: exLoggedSets.map((logged) => ({
@@ -372,6 +374,30 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
 
     void loadExercises();
   }, []);
+
+  // Load all-time bests (finished sessions only) for every exercise in this workout,
+  // including resumed sessions and exercises added mid-workout, so PR detection
+  // always compares against real history instead of an empty baseline.
+  const exerciseIdsKey = isCurrentSession
+    ? (activeWorkout?.exercises.map((exercise) => exercise.exerciseId).sort().join(",") ?? "")
+    : "";
+  const loadedBestIds = useRef(new Set<string>());
+  useEffect(() => {
+    loadedBestIds.current = new Set();
+  }, [sessionId]);
+  useEffect(() => {
+    if (!userId || !exerciseIdsKey) return;
+    const missing = exerciseIdsKey.split(",").filter((id) => !loadedBestIds.current.has(id));
+    if (missing.length === 0) return;
+    missing.forEach((id) => loadedBestIds.current.add(id));
+    fetchPersonalBests(createClient(), userId, missing)
+      .then((bests) => {
+        setPersonalBests(Object.fromEntries(missing.map((id) => [id, bests[id] ?? EMPTY_BEST])));
+      })
+      .catch(() => {
+        missing.forEach((id) => loadedBestIds.current.delete(id));
+      });
+  }, [userId, exerciseIdsKey, setPersonalBests]);
 
   const remainingSeconds = useMemo(() => getRemainingSeconds(restTimer, now), [now, restTimer]);
 
@@ -477,7 +503,7 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
         supersetId: null,
         restSeconds: 90,
         notes: "",
-        bestWeight: null,
+        bestWeightKg: null,
         bestReps: null,
         bestDuration: null,
         sets: [{

@@ -188,7 +188,7 @@ export function ActiveWorkoutExerciseCard({
 function SetColumnHeaders({ logType }: { logType: LogType }) {
   if (logType === "duration") {
     return (
-      <div className="grid grid-cols-[32px_1fr_36px_48px] gap-2 px-1">
+      <div className="grid grid-cols-[32px_minmax(0,1fr)_36px_48px] gap-2 px-1">
         <span className="text-center text-xs text-muted-foreground">Set</span>
         <span className="text-center text-xs text-muted-foreground">Duration</span>
         <span />
@@ -199,7 +199,7 @@ function SetColumnHeaders({ logType }: { logType: LogType }) {
 
   if (logType === "bodyweight_reps") {
     return (
-      <div className="grid grid-cols-[32px_1fr_48px] gap-2 px-1">
+      <div className="grid grid-cols-[32px_minmax(0,1fr)_48px] gap-2 px-1">
         <span className="text-center text-xs text-muted-foreground">Set</span>
         <span className="text-center text-xs text-muted-foreground">Reps</span>
         <span />
@@ -210,7 +210,7 @@ function SetColumnHeaders({ logType }: { logType: LogType }) {
   const weightLabel = logType === "weighted_bodyweight" ? "+Weight" : logType === "assisted_bodyweight" ? "Assist" : "Weight";
 
   return (
-    <div className="grid grid-cols-[32px_1fr_1fr_48px] gap-2 px-1">
+    <div className="grid grid-cols-[32px_minmax(0,1fr)_minmax(0,1fr)_48px] gap-2 px-1">
       <span className="text-center text-xs text-muted-foreground">Set</span>
       <span className="text-center text-xs text-muted-foreground">{weightLabel}</span>
       <span className="text-center text-xs text-muted-foreground">Reps</span>
@@ -262,7 +262,7 @@ function SetRow({
 
   if (logType === "duration") {
     return (
-      <div className={cn(rowClass, "grid-cols-[32px_1fr_36px_48px]")}>
+      <div className={cn(rowClass, "grid-cols-[32px_minmax(0,1fr)_36px_48px]")}>
         <span className="text-center text-xs font-medium tabular-nums">{set.setNumber}</span>
         <Input
           type="text"
@@ -291,7 +291,7 @@ function SetRow({
 
   if (logType === "bodyweight_reps") {
     return (
-      <div className={cn(rowClass, "grid-cols-[32px_1fr_48px]")}>
+      <div className={cn(rowClass, "grid-cols-[32px_minmax(0,1fr)_48px]")}>
         <span className="text-center text-xs font-medium tabular-nums">{set.setNumber}</span>
         <Input
           type="text"
@@ -308,7 +308,7 @@ function SetRow({
   }
 
   return (
-    <div className={cn(rowClass, "grid-cols-[32px_1fr_1fr_48px]")}>
+    <div className={cn(rowClass, "grid-cols-[32px_minmax(0,1fr)_minmax(0,1fr)_48px]")}>
       <span className="text-center text-xs font-medium tabular-nums">{set.setNumber}</span>
       <Input
         type="text"
