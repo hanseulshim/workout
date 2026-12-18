@@ -6,7 +6,7 @@ Application source tree for the Next.js App Router workout tracker, containing a
 
 ### Local Symbols
 
-- `middleware(request: NextRequest): Promise<NextResponse>` `[middleware.ts:middleware]` — Next.js Edge middleware that creates a Supabase SSR client via `createServerClient`, refreshes the authenticated session via `supabase.auth.getUser()`, redirects unauthenticated requests on non-`/auth` routes to `/auth/login`, and redirects authenticated requests on `/auth*` routes to `/`.
+- `middleware(request: NextRequest): Promise<NextResponse>` `[middleware.ts:middleware]` — Next.js Edge middleware that creates a Supabase SSR client via `createServerClient`, refreshes the session and verifies the access token via `supabase.auth.getClaims()`, redirects unauthenticated requests on non-`/auth` routes to `/auth/login`, and redirects authenticated requests on `/auth*` routes to `/`.
 - `config` `[middleware.ts:config]` — Next.js middleware matcher configuration (`matcher: ["/((?!_next/static|_next/image|favicon.ico|icons|manifest.json|sw.js|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"]`).
 
 ### Child Packages
@@ -21,7 +21,7 @@ Application source tree for the Next.js App Router workout tracker, containing a
 
 ## Invariants
 
-- Every matched request outside `/auth*` requires a valid Supabase user from `supabase.auth.getUser()`; otherwise the request is redirected to `/auth/login` `[middleware.ts:middleware]`.
+- Every matched request outside `/auth*` requires a valid, signature-verified access token from `supabase.auth.getClaims()`; otherwise the request is redirected to `/auth/login` `[middleware.ts:middleware]`.
 - Authenticated users navigating to any `/auth*` path are redirected to `/` `[middleware.ts:middleware]`.
 - Requires `process.env.NEXT_PUBLIC_SUPABASE_URL` and `process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (non-null asserted) `[middleware.ts:middleware]`.
 - Static assets (`_next/static`, `_next/image`, `favicon.ico`, `icons`, `manifest.json`, `sw.js`, and image extensions `.svg`, `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`) bypass middleware execution `[middleware.ts:config]`.
@@ -29,7 +29,7 @@ Application source tree for the Next.js App Router workout tracker, containing a
 ## Side Effects
 
 - Reads `process.env.NEXT_PUBLIC_SUPABASE_URL` and `process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` `[middleware.ts:middleware]`.
-- Performs a network call to Supabase Auth (`supabase.auth.getUser()`) on every matched request `[middleware.ts:middleware]`.
+- Verifies the JWT locally against the project's ES256 public keys (JWKS cached for 10 minutes); it calls Supabase Auth only to refresh an expired session or to refetch the JWKS `[middleware.ts:middleware]`.
 - Reads incoming request cookies and mutates both `request.cookies` and `NextResponse` cookies when Supabase refreshes auth tokens via `setAll` `[middleware.ts:middleware]`.
 
 ## Verification

@@ -6,7 +6,7 @@ Shared client and server utility modules: Web Audio rest-timer chimes, Tailwind 
 
 ## Interface
 
-- `unlockAudio()` `[audio.ts:unlockAudio]`: Lazily creates the shared `AudioContext` (via the private `getOrCreateContext`) and plays a 1-sample silent buffer. If the context is `"suspended"`, it calls `ctx.resume()` first and plays the silence after the resume resolves. Call it from a user gesture to unlock audio (required on iOS Safari). Safe to call repeatedly.
+- `unlockAudio()` `[audio.ts:unlockAudio]`: If the shared context is not running after a resume attempt (iOS `"interrupted"`, or still not running more than 2 s after the first try), it closes the context and creates a new one within the gesture (`[audio.ts:replaceStuckContext]`). Otherwise it lazily creates the shared `AudioContext` (via the private `getOrCreateContext`) and plays a 1-sample silent buffer. If the context is `"suspended"`, it calls `ctx.resume()` first and plays the silence after the resume resolves. Call it from a user gesture to unlock audio (required on iOS Safari). Safe to call repeatedly.
 - `keepAudioAlive()` `[audio.ts:keepAudioAlive]`: Plays a silent buffer when the shared `AudioContext` is `"running"`, or calls `resume()` when it is `"suspended"`, so the browser does not auto-suspend it.
 - `playRestChime()` `[audio.ts:playRestChime]`: Schedules an ascending C5 → E5 → G5 (523.25 / 659.25 / 783.99 Hz) sine-wave triad, 0.14 s apart, each note lasting 0.5 s with gain ramping to 0.28 and decaying to 0.001 (`[audio.ts:scheduleChime]`).
 - `cn(...inputs)` `[utils.ts:cn]`: Merges conditional class names via `clsx` and resolves Tailwind CSS conflicts via `tailwind-merge` (`twMerge(clsx(inputs))`).

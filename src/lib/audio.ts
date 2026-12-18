@@ -29,22 +29,68 @@ function playSilence(ctx: AudioContext): void {
  * Call from any user gesture (tap, click) to create and unlock the AudioContext.
  * iOS Safari requires AudioContext to be created/resumed within a user gesture.
  * Safe to call multiple times.
+ *
+ * iOS can leave a long-lived context "suspended" or "interrupted" (backgrounding,
+ * a phone call, Siri, another app taking the audio session) and sometimes never
+ * lets it resume. If a resume inside this gesture doesn't get it running, the
+ * context is replaced with a fresh one, which the gesture is allowed to start.
  */
 export function unlockAudio(): void {
   if (typeof window === "undefined") return;
   try {
     const ctx = getOrCreateContext();
     if (!ctx) return;
-    if (ctx.state === "suspended") {
-      void ctx.resume().then(() => {
-        playSilence(ctx);
-      }).catch(() => {});
-    } else {
+    if (ctx.state === "running") {
+      suspendedAt.delete(ctx);
       playSilence(ctx);
+      return;
     }
+    void ctx.resume().then(
+      () => {
+        if (ctx.state === "running") {
+          suspendedAt.delete(ctx);
+          playSilence(ctx);
+        }
+      },
+      () => {},
+    );
+    // Recreation has to happen synchronously inside a gesture, so it's decided here:
+    // immediately for "interrupted", or on a later tap if earlier resumes never worked.
+    replaceStuckContext(ctx);
   } catch {
     // AudioContext unavailable — fail silently
   }
+}
+
+function replaceStuckContext(stuck: AudioContext): void {
+  // Only recreate contexts that iOS has interrupted; a plain "suspended" context
+  // usually resumes fine and recreating it on every tap would be wasteful.
+  if ((stuck.state as string) !== "interrupted" && !stuckSince(stuck)) return;
+  try {
+    void stuck.close().catch(() => {});
+  } catch {
+    // ignore
+  }
+  sharedCtx = null;
+  suspendedAt.delete(stuck);
+  const fresh = getOrCreateContext();
+  if (!fresh) return;
+  void fresh.resume().catch(() => {});
+  playSilence(fresh);
+}
+
+/** Tracks when a context was first seen not running, to detect one that never resumes. */
+const suspendedAt = new WeakMap<AudioContext, number>();
+const STUCK_AFTER_MS = 2000;
+
+function stuckSince(ctx: AudioContext): boolean {
+  const first = suspendedAt.get(ctx);
+  const now = Date.now();
+  if (first === undefined) {
+    suspendedAt.set(ctx, now);
+    return false;
+  }
+  return now - first > STUCK_AFTER_MS;
 }
 
 /**
@@ -57,8 +103,10 @@ export function keepAudioAlive(): void {
     const ctx = getOrCreateContext();
     if (!ctx) return;
     if (ctx.state === "running") {
+      suspendedAt.delete(ctx);
       playSilence(ctx);
-    } else if (ctx.state === "suspended") {
+    } else {
+      // "suspended" or iOS's "interrupted"
       void ctx.resume().catch(() => {});
     }
   } catch {
@@ -95,7 +143,8 @@ export function playRestChime(): void {
   try {
     const ctx = getOrCreateContext();
     if (!ctx) return;
-    if (ctx.state === "suspended") {
+    if (ctx.state !== "running") {
+      // "suspended" or iOS's "interrupted": try to resume first
       void ctx.resume().then(() => scheduleChime(ctx)).catch(() => {
         // Fallback: try to schedule anyway
         scheduleChime(ctx);

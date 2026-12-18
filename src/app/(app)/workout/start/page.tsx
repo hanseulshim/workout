@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { getUserLocalDateLabel, getUserLocalTime } from "@/lib/user-time-server";
 import { WorkoutStartClient } from "@/components/workout/workout-start-client";
@@ -11,7 +11,7 @@ export default async function WorkoutStartPage({
 }) {
   const { routine: routineId } = await searchParams;
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getAuthUser(supabase);
   if (!user) redirect("/auth/login");
 
   const [{ data: routines, error: routinesError }, { data: preselectedRoutine }] = await Promise.all([

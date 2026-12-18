@@ -25,9 +25,11 @@ export async function middleware(request: NextRequest) {
     }
   );
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // getClaims() verifies the JWT locally (asymmetric signing keys, cached JWKS) and
+  // only hits Supabase Auth when the session needs refreshing, so it doesn't add a
+  // network round trip before every page render like getUser() did.
+  const { data } = await supabase.auth.getClaims();
+  const user = data?.claims?.sub ? data.claims : null;
 
   const { pathname } = request.nextUrl;
   const isAuthRoute = pathname.startsWith("/auth");

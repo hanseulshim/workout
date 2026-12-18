@@ -1,6 +1,6 @@
 import { HevyImportClient } from "@/components/import/hevy-import-client";
 import { JsonRoutineImporter } from "@/components/routines/json-routine-importer";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 export const metadata = { title: "Import | Workout" };
@@ -8,9 +8,7 @@ export const metadata = { title: "Import | Workout" };
 
 export default async function ImportPage() {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getAuthUser(supabase);
   if (!user) redirect("/auth/login");
 
   const { data: exercises } = await supabase

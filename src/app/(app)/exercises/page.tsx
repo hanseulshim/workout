@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { ExerciseList } from "@/components/exercises/exercise-list";
 export const metadata = { title: "Exercises | Workout" };
@@ -6,7 +6,7 @@ export const metadata = { title: "Exercises | Workout" };
 
 export default async function ExercisesPage() {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getAuthUser(supabase);
   if (!user) redirect("/auth/login");
 
   const { data: exercises } = await supabase

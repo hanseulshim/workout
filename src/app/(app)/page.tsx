@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { ChevronRight, Clock, Play, Plus } from "lucide-react";
@@ -12,7 +12,7 @@ export const metadata = { title: "Dashboard | Workout" };
 
 export default async function DashboardPage() {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getAuthUser(supabase);
   if (!user) redirect("/auth/login");
 
   // Weekday/hour in the user's timezone (cookie from TimezoneSync), not the server's.

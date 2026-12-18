@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
@@ -11,7 +11,7 @@ export const metadata = { title: "Exercise Progress | Workout" };
 export default async function ExerciseProgressPage({ params }: { params: Promise<{ exerciseId: string }> }) {
   const { exerciseId } = await params;
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getAuthUser(supabase);
   if (!user) redirect("/auth/login");
 
   const { data: exercise } = await supabase
