@@ -52,6 +52,20 @@ describe("useWorkoutStore", () => {
     useWorkoutStore.getState().setDefaultWeightUnit("lbs");
   });
 
+  test("toggleSetComplete treats a blank weight as 0 for weighted sets", () => {
+    const ex = makeExercise({
+      sets: [
+        { id: "blank", setNumber: 1, reps: "8", weight: "", weightUnit: "lbs", isBodyweight: false, durationSeconds: "", completed: false },
+        { id: "junk", setNumber: 2, reps: "8", weight: "abc", weightUnit: "lbs", isBodyweight: false, durationSeconds: "", completed: false },
+      ],
+    });
+    useWorkoutStore.getState().startWorkout(makeWorkout([ex]));
+    expect(useWorkoutStore.getState().toggleSetComplete("ex-1", "blank")).toBe(true);
+    const blank = useWorkoutStore.getState().activeWorkout?.exercises[0].sets[0];
+    expect(blank).toMatchObject({ weight: "0", completed: true });
+    expect(useWorkoutStore.getState().toggleSetComplete("ex-1", "junk")).toBe(false);
+  });
+
   test("toggleSetComplete validates inputs per logType, tracks monotonic PRs, and starts rest timer", () => {
     const invalidEx = makeExercise({
       sets: [

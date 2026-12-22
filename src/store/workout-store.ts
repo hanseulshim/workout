@@ -221,6 +221,15 @@ export function isWorkoutDraft(value: unknown): value is WorkoutDraft {
   );
 }
 
+const WEIGHT_REQUIRED_LOG_TYPES: LogType[] = ["weight_reps", "weighted_bodyweight"];
+
+/** A blank weight on a weighted set means 0 — the input shows "0" as its placeholder. */
+function withDefaultWeight(logType: LogType, setItem: ActiveSet): ActiveSet {
+  return WEIGHT_REQUIRED_LOG_TYPES.includes(logType) && setItem.weight.trim() === ""
+    ? { ...setItem, weight: "0" }
+    : setItem;
+}
+
 function isSetValid(logType: LogType, setItem: ActiveSet) {
   const reps = parsePositiveInt(setItem.reps);
   const weight = parseNonNegativeFloat(setItem.weight);
@@ -228,7 +237,7 @@ function isSetValid(logType: LogType, setItem: ActiveSet) {
 
   switch (logType) {
     case "weight_reps":
-    return weight !== null && weight >= 0 && reps !== null;
+      return weight !== null && reps !== null;
     case "bodyweight_reps":
       return reps !== null;
     case "weighted_bodyweight":
@@ -404,7 +413,7 @@ export const useWorkoutStore = create<WorkoutStore>()(
         if (!exercise || !setItem) return false;
 
         const completing = !setItem.completed;
-        if (completing && !isSetValid(exercise.logType, setItem)) {
+        if (completing && !isSetValid(exercise.logType, withDefaultWeight(exercise.logType, setItem))) {
           return false;
         }
 
@@ -415,7 +424,8 @@ export const useWorkoutStore = create<WorkoutStore>()(
           const exercises = state.activeWorkout.exercises.map((currentExercise) => {
             if (currentExercise.exerciseId !== exerciseId) return currentExercise;
 
-            const target = currentExercise.sets.find((currentSet) => currentSet.id === setId);
+            const found = currentExercise.sets.find((currentSet) => currentSet.id === setId);
+            const target = found && completing ? withDefaultWeight(currentExercise.logType, found) : found;
             if (completing && target) {
               const pr = detectPr(currentExercise, target);
               if (pr) nextPr = { exerciseName: currentExercise.exerciseName, value: pr };
@@ -424,7 +434,7 @@ export const useWorkoutStore = create<WorkoutStore>()(
             return {
               ...currentExercise,
               sets: currentExercise.sets.map((currentSet) =>
-                currentSet.id === setId ? { ...currentSet, completed: completing } : currentSet
+                currentSet.id === setId && target ? { ...target, completed: completing } : currentSet
               ),
             };
           });
