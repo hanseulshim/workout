@@ -39,6 +39,29 @@ import type { Exercise, LogType } from "@/types/database";
 
 const DRAFT_SYNC_DELAY_MS = 1000;
 
+/**
+ * Bottom edge of the visible area, in layout-viewport coordinates. iOS Safari anchors
+ * `position: fixed; bottom` to the layout viewport, which drifts away from what is on
+ * screen while the keyboard is open or the visual viewport pans, leaving bottom-pinned
+ * UI floating mid-screen. Null until measured (SSR / no visualViewport support).
+ */
+function useVisualViewportBottom(enabled: boolean) {
+  const [bottom, setBottom] = useState<number | null>(null);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!enabled || !vv) return;
+    const update = () => setBottom(vv.offsetTop + vv.height);
+    update();
+    vv.addEventListener("resize", update);
+    vv.addEventListener("scroll", update);
+    return () => {
+      vv.removeEventListener("resize", update);
+      vv.removeEventListener("scroll", update);
+    };
+  }, [enabled]);
+  return enabled ? bottom : null;
+}
+
 function getRemainingSeconds(restTimer: RestTimerState, now: number | null) {
   if (!restTimer.active) return 0;
   if (restTimer.paused || restTimer.endsAt === null || now === null) return Math.ceil(restTimer.seconds);
@@ -107,6 +130,7 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
   const [userId, setUserId] = useState("");
   const [now, setNow] = useState<number | null>(null);
   const [invalidSetIds, setInvalidSetIds] = useState<Set<string>>(new Set());
+  const visualBottom = useVisualViewportBottom(restTimer.active);
   const restTimerPausedByWorkout = useRef(false);
 
   useEffect(() => {
@@ -688,13 +712,22 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
           />
         </div>
         {restTimer.active && (
-          <div className="fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-md animate-in fade-in slide-in-from-bottom-4 md:left-[calc(14rem+2rem)] md:right-8">
-            <ActiveWorkoutRestTimer
-              remainingSeconds={remainingSeconds}
-              paused={restTimer.paused}
-              onTogglePause={handleTimerToggle}
-              onStop={stopRestTimer}
-            />
+          <div
+            className="fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-md md:left-[calc(14rem+2rem)] md:right-8"
+            style={
+              visualBottom === null
+                ? undefined
+                : { top: visualBottom, bottom: "auto", transform: "translateY(calc(-100% - 1rem - env(safe-area-inset-bottom)))" }
+            }
+          >
+            <div className="animate-in fade-in slide-in-from-bottom-4">
+              <ActiveWorkoutRestTimer
+                remainingSeconds={remainingSeconds}
+                paused={restTimer.paused}
+                onTogglePause={handleTimerToggle}
+                onStop={stopRestTimer}
+              />
+            </div>
           </div>
         )}
         <div className="mt-4 px-4 md:px-8">
