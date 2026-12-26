@@ -346,7 +346,7 @@ export function ExerciseList({ exercises: initial, userId, onSelect, selectable 
     const ex = detailExercise;
     const isSelected = selectedIds.has(ex.id);
     return (
-      <div className="flex flex-col h-full">
+      <div className="flex min-h-0 flex-col h-full">
         {/* Sub-header */}
         <div className={cn("flex items-center gap-2 py-3 border-b shrink-0", selectable && "px-4")}>
           <Button variant="ghost" size="icon-sm" aria-label="Back" onClick={goBack}>
@@ -388,7 +388,7 @@ export function ExerciseList({ exercises: initial, userId, onSelect, selectable 
             </>
           )}
         </div>
-        <div className={cn("flex-1 overflow-y-auto py-4 space-y-4", selectable && "px-4")}>
+        <div className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain py-4 space-y-4", selectable && "px-4")}>
           {ex.gif_url ? (
             <Image
               src={ex.gif_url}
@@ -445,14 +445,14 @@ export function ExerciseList({ exercises: initial, userId, onSelect, selectable 
   // ── Edit custom exercise view ─────────────────────────────────────────────
   if (view === "edit" && detailExercise) {
     return (
-      <div className="flex flex-col h-full">
+      <div className="flex min-h-0 flex-col h-full">
         <div className={cn("flex items-center gap-2 py-3 border-b shrink-0", selectable && "px-4")}>
           <Button variant="ghost" size="icon-sm" aria-label="Back" onClick={() => setView("detail")}>
             <ArrowLeft className="h-4 w-4" />
           </Button>
           <span className="font-medium text-sm">Edit Exercise</span>
         </div>
-        <div className={cn("flex-1 overflow-y-auto py-4 pb-safe", selectable && "px-4")}>
+        <div className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain py-4 pb-safe", selectable && "px-4")}>
           <form onSubmit={handleUpdateExercise} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="edit-name">Name</Label>
@@ -509,7 +509,7 @@ export function ExerciseList({ exercises: initial, userId, onSelect, selectable 
   // ── Add custom exercise view ──────────────────────────────────────────────
   if (view === "add") {
     return (
-      <div className="flex flex-col h-full">
+      <div className="flex min-h-0 flex-col h-full">
         {/* Sub-header */}
         <div className={cn("flex items-center gap-2 py-3 border-b shrink-0", selectable && "px-4")}>
           <Button variant="ghost" size="icon-sm" aria-label="Back" onClick={goBack}>
@@ -517,7 +517,7 @@ export function ExerciseList({ exercises: initial, userId, onSelect, selectable 
           </Button>
           <span className="font-medium text-sm">New Exercise</span>
         </div>
-        <div className={cn("flex-1 overflow-y-auto py-4 pb-safe", selectable && "px-4")}>
+        <div className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain py-4 pb-safe", selectable && "px-4")}>
           <form onSubmit={handleAddExercise} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="add-name">Name</Label>
@@ -582,7 +582,7 @@ export function ExerciseList({ exercises: initial, userId, onSelect, selectable 
 
   // ── Exercise list view (default) ─────────────────────────────────────────
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex min-h-0 flex-col h-full">
       <div
         className={cn(
           "shrink-0",
@@ -636,7 +636,7 @@ export function ExerciseList({ exercises: initial, userId, onSelect, selectable 
       </div>
 
       {/* Exercise list */}
-      <div className={cn("flex-1 overflow-y-auto pb-safe", selectable && "px-4")}>
+      <div className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain pb-safe", selectable && "px-4")}>
         {exercises.length === 0 && search.trim() === "" ? (
           <p className="text-muted-foreground text-sm text-center py-8">No exercises found.</p>
         ) : filtered.length === 0 ? (
