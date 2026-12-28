@@ -13,6 +13,7 @@ import { SortableContext, arrayMove, verticalListSortingStrategy } from "@dnd-ki
 import { ActiveWorkoutExerciseCard } from "@/components/workout/active-workout-exercise-card";
 import { SupersetGroup, SupersetLinkButton } from "@/components/workout/exercise-editor-card";
 import type { ActiveExercise, ActiveSet } from "@/store/workout-store";
+import type { ResultUnit } from "@/types/database";
 
 type ExerciseGroup =
   | { type: "single"; ex: ActiveExercise }
@@ -29,6 +30,7 @@ interface ActiveWorkoutExerciseGroupsProps {
   onSetRestTime: (exerciseId: string, seconds: number) => void;
   onStartRest: (exerciseId: string, seconds: number) => void;
   onSetNotes: (exerciseId: string, notes: string) => void;
+  onSetResultUnit: (exerciseId: string, unit: ResultUnit | null) => void;
   onLinkSuperset: (exerciseId1: string, exerciseId2: string) => void;
   onUnlinkSuperset: (exerciseId: string) => void;
   onReorderExercises: (orderedIds: string[]) => void;
@@ -73,6 +75,7 @@ export function ActiveWorkoutExerciseGroups({
   onSetRestTime,
   onStartRest,
   onSetNotes,
+  onSetResultUnit,
   onLinkSuperset,
   onUnlinkSuperset,
   onReorderExercises,
@@ -112,6 +115,7 @@ export function ActiveWorkoutExerciseGroups({
                     onSetRestTime={(seconds) => onSetRestTime(group.ex.exerciseId, seconds)}
                     onStartRest={(seconds) => onStartRest(group.ex.exerciseId, seconds)}
                     onSetNotes={(notes) => onSetNotes(group.ex.exerciseId, notes)}
+                    onSetResultUnit={(unit) => onSetResultUnit(group.ex.exerciseId, unit)}
                   />
                   {index < groups.length - 1 && (
                     <SupersetLinkButton
@@ -142,6 +146,7 @@ export function ActiveWorkoutExerciseGroups({
                         onSetRestTime={(seconds) => onSetRestTime(exercise.exerciseId, seconds)}
                         onStartRest={(seconds) => onStartRest(exercise.exerciseId, seconds)}
                         onSetNotes={(notes) => onSetNotes(exercise.exerciseId, notes)}
+                        onSetResultUnit={(unit) => onSetResultUnit(exercise.exerciseId, unit)}
                         onUnlinkSuperset={() => onUnlinkSuperset(exercise.exerciseId)}
                       />
                     ))}

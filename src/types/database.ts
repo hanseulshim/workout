@@ -42,6 +42,17 @@ export type LogType =
   | "assisted_bodyweight"
   | "duration";
 
+export type ResultUnit = "in" | "cm" | "rsi";
+/** Null on a set means a normal working set. */
+export type SetTag = "warmup" | "test";
+
+/** Per-set template stored on routine_exercises.set_targets. */
+export interface SetTarget {
+  reps: string;
+  weight?: string;
+  tag?: SetTag;
+}
+
 export interface Database {
   public: {
     Tables: {
@@ -102,7 +113,7 @@ export interface Database {
           default_sets: number;
           default_reps: number | null;
           default_weight: number | null;
-          set_targets: Array<{ reps: string; weight?: string }> | null;
+          set_targets: SetTarget[] | null;
           superset_id: string | null;
           notes: string | null;
           rest_seconds: number | null;
@@ -115,7 +126,7 @@ export interface Database {
           default_sets?: number;
           default_reps?: number | null;
           default_weight?: number | null;
-          set_targets?: Array<{ reps: string; weight?: string }> | null;
+          set_targets?: SetTarget[] | null;
           superset_id?: string | null;
           notes?: string | null;
           rest_seconds?: number | null;
@@ -158,6 +169,11 @@ export interface Database {
           duration_seconds: number | null;
           rest_seconds: number | null;
           completed_at: string;
+          result: number | null;
+          result_unit: ResultUnit | null;
+          rir: number | null;
+          note: string | null;
+          tag: SetTag | null;
         };
         Insert: {
           id?: string;
@@ -171,6 +187,11 @@ export interface Database {
           duration_seconds?: number | null;
           rest_seconds?: number | null;
           completed_at?: string;
+          result?: number | null;
+          result_unit?: ResultUnit | null;
+          rir?: number | null;
+          note?: string | null;
+          tag?: SetTag | null;
         };
         Update: Partial<Database["public"]["Tables"]["workout_sets"]["Insert"]>;
       };
@@ -195,6 +216,8 @@ export interface Database {
           duration_seconds: number | null;
           weight_unit: WeightUnit;
           log_type: LogType;
+          result: number | null;
+          result_unit: ResultUnit | null;
         }>;
       };
     };

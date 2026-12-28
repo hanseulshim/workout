@@ -80,7 +80,9 @@ export default async function RoutineDetailPage({ params }: { params: Promise<{ 
     const { data: sets, error: setsError } = await supabase
       .from("workout_sets")
       .select("session_id, weight, reps, completed_at, weight_unit")
-      .in("session_id", sessionIds);
+      .in("session_id", sessionIds)
+      // Warm-ups stay out of trends. (`neq` alone would also drop untagged rows, which are NULL.)
+      .or("tag.is.null,tag.neq.warmup");
 
     if (setsError) throw setsError;
 

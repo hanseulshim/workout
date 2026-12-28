@@ -40,6 +40,12 @@ export interface SetRecord {
   durationSeconds: number | null;
   isBodyweight: boolean;
   completedAt: Date;
+  /** "warmup" sets are listed but left out of the summary; "test" marks benchmark sets. */
+  tag?: "warmup" | "test" | null;
+  rir?: number | null;
+  result?: number | null;
+  resultUnit?: string | null;
+  note?: string | null;
 }
 
 export interface Period {
@@ -155,6 +161,7 @@ export function buildSetRows(sets: SetRecord[], unit: Unit) {
     "exercise", "muscle_group", "equipment", "log_type", "set_number",
     "reps", `weight_${unit}`, "logged_weight", "logged_unit", "duration_seconds",
     "is_bodyweight", `volume_${unit}`, `e1rm_${unit}`, "completed_at",
+    "tag", "rir", "result", "result_unit", "note",
   ];
   const sorted = [...sets].sort(
     (a, b) =>
@@ -182,6 +189,11 @@ export function buildSetRows(sets: SetRecord[], unit: Unit) {
     setVolume(s, unit),
     setE1rm(s, unit),
     s.completedAt.toISOString(),
+    s.tag ?? null,
+    s.rir ?? null,
+    s.result ?? null,
+    s.result == null ? null : s.resultUnit ?? null,
+    s.note ?? null,
   ]);
   return { header, rows };
 }
@@ -197,9 +209,11 @@ interface ExerciseAgg {
   bestE1rm: number | null;
 }
 
+/** Warm-up sets are excluded so they don't dilute volume or trends. */
 function aggregate(sets: SetRecord[], unit: Unit): Map<string, ExerciseAgg> {
   const out = new Map<string, ExerciseAgg>();
   for (const s of sets) {
+    if (s.tag === "warmup") continue;
     let a = out.get(s.exerciseName);
     if (!a) {
       a = { sessions: new Set(), sets: 0, reps: 0, volume: 0, durationSeconds: 0, topWeight: null, topWeightReps: null, bestE1rm: null };
@@ -299,6 +313,11 @@ interface RawSet {
   duration_seconds: number | null;
   is_bodyweight: boolean;
   completed_at: string;
+  tag: "warmup" | "test" | null;
+  rir: number | null;
+  result: number | null;
+  result_unit: string | null;
+  note: string | null;
   exercises: One<{ name: string; muscle_group: string; equipment_type: string; log_type: string }>;
   workout_sessions: One<{
     id: string;
@@ -346,7 +365,7 @@ async function main() {
     const { data, error } = await supabase
       .from("workout_sets")
       .select(
-        "set_number, reps, weight, weight_unit, duration_seconds, is_bodyweight, completed_at, " +
+        "set_number, reps, weight, weight_unit, duration_seconds, is_bodyweight, completed_at, tag, rir, result, result_unit, note, " +
           "exercises(name, muscle_group, equipment_type, log_type), " +
           "workout_sessions!inner(id, name, started_at, finished_at, user_id, routines(name))"
       )
@@ -383,6 +402,11 @@ async function main() {
       durationSeconds: r.duration_seconds,
       isBodyweight: r.is_bodyweight,
       completedAt: new Date(r.completed_at),
+      tag: r.tag,
+      rir: r.rir,
+      result: r.result === null ? null : Number(r.result),
+      resultUnit: r.result_unit,
+      note: r.note,
     });
   }
 

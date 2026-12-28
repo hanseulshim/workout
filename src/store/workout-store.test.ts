@@ -52,6 +52,47 @@ describe("useWorkoutStore", () => {
     useWorkoutStore.getState().setDefaultWeightUnit("lbs");
   });
 
+  test("a logged result completes a set on its own, without defaulting the weight", () => {
+    const ex = makeExercise({
+      resultUnit: "in",
+      sets: [{ id: "jump", setNumber: 1, reps: "", weight: "", weightUnit: "lbs", isBodyweight: false, durationSeconds: "", completed: false, result: "24.5" }],
+    });
+    useWorkoutStore.getState().startWorkout(makeWorkout([ex]));
+    expect(useWorkoutStore.getState().toggleSetComplete("ex-1", "jump")).toBe(true);
+    expect(useWorkoutStore.getState().activeWorkout?.exercises[0].sets[0]).toMatchObject({ weight: "", completed: true });
+
+    // With result tracking off, the same set needs reps again.
+    useWorkoutStore.getState().toggleSetComplete("ex-1", "jump");
+    useWorkoutStore.getState().setExerciseResultUnit("ex-1", null);
+    expect(useWorkoutStore.getState().toggleSetComplete("ex-1", "jump")).toBe(false);
+  });
+
+  test("warm-up sets never trigger or block a PR", () => {
+    const ex = makeExercise({
+      sets: [
+        { id: "w", setNumber: 1, reps: "1", weight: "300", weightUnit: "lbs", isBodyweight: false, durationSeconds: "", completed: false, tag: "warmup" },
+        { id: "a", setNumber: 2, reps: "3", weight: "200", weightUnit: "lbs", isBodyweight: false, durationSeconds: "", completed: false },
+      ],
+    });
+    useWorkoutStore.getState().startWorkout(makeWorkout([ex]));
+    useWorkoutStore.getState().toggleSetComplete("ex-1", "w");
+    expect(useWorkoutStore.getState().newPr).toBeNull();
+    useWorkoutStore.getState().toggleSetComplete("ex-1", "a");
+    expect(useWorkoutStore.getState().newPr).toEqual({ exerciseName: "Bench Press", value: "200 lbs" });
+  });
+
+  test("setPersonalBests turns result tracking back on unless already decided", () => {
+    useWorkoutStore.getState().startWorkout(makeWorkout([
+      makeExercise(),
+      makeExercise({ exerciseId: "ex-2", resultUnit: null }),
+    ]));
+    const best = { weightKg: null, reps: null, duration: null, resultUnit: "cm" as const };
+    useWorkoutStore.getState().setPersonalBests({ "ex-1": best, "ex-2": best });
+    const [first, second] = useWorkoutStore.getState().activeWorkout!.exercises;
+    expect(first.resultUnit).toBe("cm");
+    expect(second.resultUnit).toBeNull();
+  });
+
   test("toggleSetComplete treats a blank weight as 0 for weighted sets", () => {
     const ex = makeExercise({
       sets: [

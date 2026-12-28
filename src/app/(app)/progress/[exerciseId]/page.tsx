@@ -26,7 +26,7 @@ export default async function ExerciseProgressPage({ params }: { params: Promise
   const [{ data: latestSets }, bests] = await Promise.all([
     supabase
       .from("workout_sets")
-      .select("id, weight, reps, duration_seconds, completed_at, weight_unit, is_bodyweight, workout_sessions!inner(started_at, user_id)")
+      .select("id, weight, reps, duration_seconds, completed_at, weight_unit, is_bodyweight, result, result_unit, rir, tag, workout_sessions!inner(started_at, user_id)")
       .eq("exercise_id", exerciseId)
       .eq("workout_sessions.user_id", user.id)
       .order("completed_at", { ascending: false })

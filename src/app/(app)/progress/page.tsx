@@ -4,13 +4,28 @@ import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChevronRight } from "lucide-react";
 import type { MuscleGroup } from "@/types/database";
+import { formatResult, isResultUnit } from "@/lib/set-details";
 export const metadata = { title: "Progress | Workout" };
 
 
-type LastSet = { weight: number | null; reps: number | null; duration_seconds: number | null; weight_unit: string; log_type: string };
+type LastSet = {
+  weight: number | null;
+  reps: number | null;
+  duration_seconds: number | null;
+  weight_unit: string;
+  log_type: string;
+  result?: number | null;
+  result_unit?: string | null;
+};
 
 function formatLastSet(last: LastSet | undefined): string | null {
   if (!last) return null;
+  const core = formatLastSetCore(last);
+  const result = last.result != null && isResultUnit(last.result_unit) ? formatResult(Number(last.result), last.result_unit) : null;
+  return [core, result].filter(Boolean).join(" · ") || null;
+}
+
+function formatLastSetCore(last: LastSet): string | null {
   if (last.log_type === "duration" && last.duration_seconds) {
     const s = last.duration_seconds;
     return s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : `${s}s`;
@@ -38,7 +53,7 @@ export default async function ProgressPage() {
   if (!user) redirect("/auth/login");
 
   type LoggedExercise = { id: string; name: string; muscle_group: MuscleGroup; category: string };
-  type LastSetRow = { exercise_id: string; weight: number | null; reps: number | null; duration_seconds: number | null; weight_unit: string; log_type: string };
+  type LastSetRow = LastSet & { exercise_id: string };
 
   const [{ data: exercises, error: loggedError }, { data: lastSetsData, error: lastSetsError }] =
     await Promise.all([

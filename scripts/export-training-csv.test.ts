@@ -116,7 +116,30 @@ describe("buildSetRows", () => {
   });
 });
 
+describe("buildSetRows set details", () => {
+  test("exports tag, RIR, result and note", () => {
+    const { header, rows } = buildSetRows(
+      [makeSet({ tag: "test", rir: 2, result: 24.5, resultUnit: "in", note: "red band" })],
+      "lbs"
+    );
+    const r = Object.fromEntries(header.map((h, i) => [h, rows[0][i]]));
+    expect(r).toMatchObject({ tag: "test", rir: 2, result: 24.5, result_unit: "in", note: "red band" });
+  });
+});
+
 describe("buildSummaryRows", () => {
+  test("leaves warm-up sets out of the summary", () => {
+    const period = resolvePeriod({ start: "2026-11-30", end: "2026-12-06" });
+    const { header, rows } = buildSummaryRows(
+      [makeSet({ reps: 5, weight: 95, tag: "warmup" }), makeSet({ reps: 5, weight: 225, setNumber: 2 })],
+      period,
+      "lbs"
+    );
+    const r = Object.fromEntries(header.map((h, i) => [h, rows[0][i]]));
+    expect(r.sets).toBe(1);
+    expect(r.volume_lbs).toBe(1125);
+  });
+
   test("aggregates the current period and compares with the previous one", () => {
     const period = resolvePeriod({ start: "2026-11-30", end: "2026-12-06" });
     const lastWeek = new Date(2026, 10, 24, 9);

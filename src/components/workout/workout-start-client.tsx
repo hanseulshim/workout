@@ -19,7 +19,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import type { LogType } from "@/types/database";
+import type { LogType, SetTarget } from "@/types/database";
+import { isSetTag } from "@/lib/set-details";
 
 interface LastSet {
   exercise_id: string;
@@ -207,7 +208,7 @@ export function WorkoutStartClient({ routines, preselectedRoutine, userId, lastS
           .sort((left, right) => left.set_number - right.set_number);
 
         const logType = (routineExercise.exercises?.log_type ?? "weight_reps") as LogType;
-        const setTemplates: Array<{ reps: string; weight?: string }> = routineExercise.set_targets
+        const setTemplates: SetTarget[] = routineExercise.set_targets
           ?? Array.from({ length: routineExercise.default_sets }, () => ({ reps: routineExercise.default_reps?.toString() ?? "" }));
         const isDuration = logType === "duration";
 
@@ -240,6 +241,7 @@ export function WorkoutStartClient({ routines, preselectedRoutine, userId, lastS
                 ? (setTemplate.reps ?? previousSet?.duration_seconds?.toString() ?? "")
                 : "",
               completed: false,
+              tag: isSetTag(setTemplate.tag) ? setTemplate.tag : null,
             };
           }),
         };

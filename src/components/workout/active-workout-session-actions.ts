@@ -2,6 +2,8 @@
 
 import { createClient } from "@/lib/supabase/client";
 import type { ActiveWorkout } from "@/store/workout-store";
+import type { SetTarget } from "@/types/database";
+import { SET_NOTE_MAX_LENGTH } from "@/lib/set-details";
 
 function parseIntOrNull(value: string) {
   const parsed = Number.parseInt(value, 10);
@@ -10,6 +12,12 @@ function parseIntOrNull(value: string) {
 
 function parseFloatOrNull(value: string) {
   const parsed = Number.parseFloat(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function parseResultOrNull(value: string | undefined) {
+  if (!value || value.trim() === "") return null;
+  const parsed = Number(value.trim());
   return Number.isFinite(parsed) ? parsed : null;
 }
 
@@ -33,18 +41,26 @@ async function updateFinishedAtWithRetry(
 export async function saveActiveWorkout(activeWorkout: ActiveWorkout, finishedAt: string) {
   const supabase = createClient();
   const setsToInsert = activeWorkout.exercises.flatMap((exercise) =>
-    exercise.sets.filter((setItem) => setItem.completed).map((setItem) => ({
-      session_id: activeWorkout.sessionId!,
-      exercise_id: exercise.exerciseId,
-      set_number: setItem.setNumber,
-      reps: exercise.logType === "duration" ? null : parseIntOrNull(setItem.reps),
-      weight: ["weight_reps", "weighted_bodyweight", "assisted_bodyweight"].includes(exercise.logType)
-        ? parseFloatOrNull(setItem.weight)
-        : null,
-      weight_unit: setItem.weightUnit,
-      is_bodyweight: ["bodyweight_reps", "weighted_bodyweight", "assisted_bodyweight"].includes(exercise.logType),
-      duration_seconds: exercise.logType === "duration" ? parseIntOrNull(setItem.durationSeconds) : null,
-    })),
+    exercise.sets.filter((setItem) => setItem.completed).map((setItem) => {
+      const result = exercise.resultUnit ? parseResultOrNull(setItem.result) : null;
+      return {
+        session_id: activeWorkout.sessionId!,
+        exercise_id: exercise.exerciseId,
+        set_number: setItem.setNumber,
+        reps: exercise.logType === "duration" ? null : parseIntOrNull(setItem.reps),
+        weight: ["weight_reps", "weighted_bodyweight", "assisted_bodyweight"].includes(exercise.logType)
+          ? parseFloatOrNull(setItem.weight)
+          : null,
+        weight_unit: setItem.weightUnit,
+        is_bodyweight: ["bodyweight_reps", "weighted_bodyweight", "assisted_bodyweight"].includes(exercise.logType),
+        duration_seconds: exercise.logType === "duration" ? parseIntOrNull(setItem.durationSeconds) : null,
+        result,
+        result_unit: result === null ? null : exercise.resultUnit ?? null,
+        rir: setItem.rir ?? null,
+        note: setItem.note?.trim().slice(0, SET_NOTE_MAX_LENGTH) || null,
+        tag: setItem.tag ?? null,
+      };
+    }),
   );
 
   let insertedSetIds: string[] = [];
@@ -97,11 +113,13 @@ export async function saveActiveWorkout(activeWorkout: ActiveWorkout, finishedAt
         };
 
         if (completedExerciseSets.length > 0) {
-          const setTargets = exercise.sets.map((setItem) => ({
+          // Warm-up and test tags carry into the template so the next session keeps them.
+          const setTargets: SetTarget[] = exercise.sets.map((setItem) => ({
             reps: exercise.logType === "duration"
               ? setItem.durationSeconds ?? ""
               : setItem.reps ?? "",
             weight: setItem.weight ?? "",
+            ...(setItem.tag ? { tag: setItem.tag } : {}),
           }));
           exerciseData.set_targets = setTargets;
           exerciseData.default_sets = setTargets.length;
@@ -121,7 +139,7 @@ export async function saveActiveWorkout(activeWorkout: ActiveWorkout, finishedAt
             routine_id: activeWorkout.routineId!,
             exercise_id: exercise.exerciseId,
             default_sets: (exerciseData.default_sets as number | undefined) ?? exercise.sets.length,
-            set_targets: exerciseData.set_targets as Array<{ reps: string; weight?: string }> | undefined ?? null,
+            set_targets: exerciseData.set_targets as SetTarget[] | undefined ?? null,
             notes: exerciseData.notes as string | null ?? null,
             rest_seconds: exerciseData.rest_seconds as number | null ?? null,
             superset_id: exerciseData.superset_id as string | null ?? null,

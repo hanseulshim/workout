@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { WeightUnit } from "@/types/database";
+import type { ResultUnit, SetTag, WeightUnit } from "@/types/database";
+import { isResultUnit } from "@/lib/set-details";
 
 const LBS_PER_KG = 2.20462;
 
@@ -14,6 +15,8 @@ export interface PersonalBest {
   weightSet?: { weight: number; unit: string; reps: number | null };
   reps: number | null;
   duration: number | null;
+  /** Unit of the most recently logged result, so result tracking turns itself back on. */
+  resultUnit?: ResultUnit | null;
 }
 
 export const EMPTY_BEST: PersonalBest = { weightKg: null, reps: null, duration: null };
@@ -24,12 +27,22 @@ export interface BestSourceSet {
   weight_unit: WeightUnit | string;
   reps: number | null;
   duration_seconds: number | null;
+  tag?: SetTag | null;
+  result_unit?: ResultUnit | string | null;
+  completed_at?: string;
 }
 
+/** Warm-up sets never count toward records. */
 export function reduceBests(sets: BestSourceSet[]): Record<string, PersonalBest> {
   const bests: Record<string, PersonalBest> = {};
+  const resultUnitAt: Record<string, string> = {};
   for (const s of sets) {
+    if (s.tag === "warmup") continue;
     const current = bests[s.exercise_id] ?? { ...EMPTY_BEST };
+    if (isResultUnit(s.result_unit) && (resultUnitAt[s.exercise_id] ?? "") <= (s.completed_at ?? "")) {
+      resultUnitAt[s.exercise_id] = s.completed_at ?? "";
+      current.resultUnit = s.result_unit;
+    }
     if (s.weight != null) {
       const kg = toKg(Number(s.weight), s.weight_unit);
       const tie = current.weightKg !== null && Math.abs(kg - current.weightKg) < 1e-6;
@@ -64,7 +77,7 @@ export async function fetchPersonalBests(
   for (let from = 0; ; from += PAGE) {
     let query = supabase
       .from("workout_sets")
-      .select("id, exercise_id, weight, weight_unit, reps, duration_seconds, workout_sessions!inner(user_id, finished_at)")
+      .select("id, exercise_id, weight, weight_unit, reps, duration_seconds, tag, result_unit, completed_at, workout_sessions!inner(user_id, finished_at)")
       .eq("workout_sessions.user_id", userId)
       .not("workout_sessions.finished_at", "is", null)
       .order("id")

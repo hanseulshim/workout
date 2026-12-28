@@ -2,6 +2,7 @@
 
 import { Input } from "@/components/ui/input";
 import type { SelectedExercise, SetTarget } from "./routine-builder-types";
+import { tagLabel, tagShort } from "@/lib/set-details";
 
 interface Props {
   ex: SelectedExercise;
@@ -24,7 +25,12 @@ export function RoutineExerciseSetTargets({ ex, exIdx, onUpdate }: Props) {
       </div>
       {ex.sets.map((set, setIdx) => (
         <div key={setIdx} className={`grid ${colClass} gap-2 items-center`}>
-          <span className="text-xs font-medium text-center text-muted-foreground">{setIdx + 1}</span>
+          <span
+            className={`text-xs font-medium text-center ${set.tag === "warmup" ? "text-warning" : set.tag === "test" ? "text-primary" : "text-muted-foreground"}`}
+            title={set.tag ? tagLabel(set.tag) : undefined}
+          >
+            {set.tag ? tagShort(set.tag) : setIdx + 1}
+          </span>
           {showWeight && (
             <Input
               type="text"

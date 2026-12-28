@@ -36,7 +36,8 @@ import {
 } from "@/store/workout-store";
 import { keepAudioAlive, playRestChime, unlockAudio } from "@/lib/audio";
 import { EMPTY_BEST, fetchPersonalBests } from "@/lib/personal-bests";
-import type { Exercise, LogType } from "@/types/database";
+import type { Exercise, LogType, ResultUnit, SetTag, SetTarget } from "@/types/database";
+import { isSetTag } from "@/lib/set-details";
 
 const DRAFT_SYNC_DELAY_MS = 1000;
 
@@ -87,6 +88,7 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
     unlinkSuperset,
     setExerciseRestTime,
     setExerciseNotes,
+    setExerciseResultUnit,
     defaultWeightUnit,
     newPr,
     clearPr,
@@ -151,7 +153,7 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
         position: number;
         default_sets: number;
         default_reps: number | null;
-        set_targets: Array<{ reps: string; weight?: string }> | null;
+        set_targets: SetTarget[] | null;
         superset_id: string | null;
         rest_seconds: number | null;
         notes: string | null;
@@ -175,7 +177,7 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
 
       const { data: loggedSetsRaw } = await supabase
         .from("workout_sets")
-        .select("id, exercise_id, set_number, reps, weight, weight_unit, is_bodyweight, duration_seconds, rest_seconds, completed_at")
+        .select("id, exercise_id, set_number, reps, weight, weight_unit, is_bodyweight, duration_seconds, rest_seconds, completed_at, result, result_unit, rir, note, tag")
         .eq("session_id", session.id)
         .order("set_number");
 
@@ -190,8 +192,21 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
         weight_unit: "kg" | "lbs";
         is_bodyweight: boolean;
         duration_seconds: number | null;
+        result: number | null;
+        result_unit: ResultUnit | null;
+        rir: number | null;
+        note: string | null;
+        tag: SetTag | null;
       };
       const loggedSets = (loggedSetsRaw ?? []) as LoggedSet[];
+      const loggedDetails = (logged: LoggedSet) => ({
+        result: logged.result?.toString() ?? "",
+        rir: logged.rir,
+        note: logged.note ?? "",
+        tag: logged.tag,
+      });
+      const loggedResultUnit = (sets: LoggedSet[]) =>
+        sets.find((logged) => logged.result_unit)?.result_unit ?? undefined;
 
       const routineExIds = new Set(routineExercises.map((re) => re.exercise_id));
       const extraExIds = Array.from(new Set(loggedSets.map((s) => s.exercise_id))).filter((id) => !routineExIds.has(id));
@@ -212,7 +227,7 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
         .forEach((re) => {
           const exMeta = re.exercises;
           const logType = (exMeta?.log_type ?? "weight_reps") as LogType;
-          const setTemplates: Array<{ reps: string; weight?: string }> = re.set_targets ?? Array.from({ length: re.default_sets }, () => ({ reps: re.default_reps?.toString() ?? "", weight: "" }));
+          const setTemplates: SetTarget[] = re.set_targets ?? Array.from({ length: re.default_sets }, () => ({ reps: re.default_reps?.toString() ?? "", weight: "" }));
           const isDuration = logType === "duration";
           const exLoggedSets = loggedSets.filter((s) => s.exercise_id === re.exercise_id);
 
@@ -227,6 +242,7 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
               isBodyweight: ["bodyweight_reps", "weighted_bodyweight", "assisted_bodyweight"].includes(logType),
               durationSeconds: logged ? (logged.duration_seconds?.toString() ?? "") : (isDuration ? (setTemplate.reps ?? "") : ""),
               completed: Boolean(logged),
+              ...(logged ? loggedDetails(logged) : { tag: isSetTag(setTemplate.tag) ? setTemplate.tag : null }),
             };
           });
 
@@ -241,6 +257,7 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
                 isBodyweight: ["bodyweight_reps", "weighted_bodyweight", "assisted_bodyweight"].includes(logType),
                 durationSeconds: logged.duration_seconds?.toString() ?? "",
                 completed: true,
+                ...loggedDetails(logged),
               });
             });
           }
@@ -253,6 +270,7 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
             supersetId: re.superset_id ?? null,
             restSeconds: re.rest_seconds ?? 90,
             notes: re.notes ?? "",
+            resultUnit: loggedResultUnit(exLoggedSets),
             bestWeightKg: null,
             bestReps: null,
             bestDuration: null,
@@ -273,6 +291,7 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
           supersetId: null,
           restSeconds: 90,
           notes: "",
+          resultUnit: loggedResultUnit(exLoggedSets),
           bestWeightKg: null,
           bestReps: null,
           bestDuration: null,
@@ -285,6 +304,7 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
             isBodyweight: ["bodyweight_reps", "weighted_bodyweight", "assisted_bodyweight"].includes(logType),
             durationSeconds: logged.duration_seconds?.toString() ?? "",
             completed: true,
+            ...loggedDetails(logged),
           })),
         });
       });
@@ -720,6 +740,7 @@ export function ActiveWorkoutScreen({ sessionId }: ActiveWorkoutScreenProps) {
             onSetRestTime={setExerciseRestTime}
             onStartRest={startRestTimer}
             onSetNotes={setExerciseNotes}
+            onSetResultUnit={setExerciseResultUnit}
             onLinkSuperset={linkSuperset}
             onUnlinkSuperset={unlinkSuperset}
             onReorderExercises={reorderExercises}

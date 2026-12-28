@@ -8,7 +8,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChevronLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { WorkoutSession } from "@/types/database";
+import type { ResultUnit, SetTag, WorkoutSession } from "@/types/database";
+import { formatResult, formatRir, tagLabel, tagShort } from "@/lib/set-details";
 import { WorkoutDurationEditor } from "./workout-duration-editor";
 export const metadata = { title: "Workout Detail | Workout" };
 
@@ -39,12 +40,17 @@ export default async function WorkoutDetailPage({ params }: { params: Promise<{ 
     is_bodyweight: boolean;
     duration_seconds: number | null;
     completed_at: string;
+    result: number | null;
+    result_unit: ResultUnit | null;
+    rir: number | null;
+    note: string | null;
+    tag: SetTag | null;
     exercises: { name: string; muscle_group: string; log_type: string } | null;
   };
 
   const { data: setsRaw, error: setsError } = await supabase
     .from("workout_sets")
-    .select("id, exercise_id, set_number, weight, reps, weight_unit, is_bodyweight, duration_seconds, completed_at, exercises(name, muscle_group, log_type)")
+    .select("id, exercise_id, set_number, weight, reps, weight_unit, is_bodyweight, duration_seconds, completed_at, result, result_unit, rir, note, tag, exercises(name, muscle_group, log_type)")
     .eq("session_id", id)
     .order("completed_at");
 
@@ -109,7 +115,12 @@ export default async function WorkoutDetailPage({ params }: { params: Promise<{ 
           const isDuration = logType === "duration";
           const isBodyweightOnly = logType === "bodyweight_reps";
           const showWeight = !isDuration && !isBodyweightOnly;
-          const colClass = showWeight ? "grid-cols-[2rem_1fr_1fr]" : "grid-cols-[2rem_1fr]";
+          const showResult = exerciseSets.some((setItem) => setItem.result != null);
+          const colClass = [
+            "grid-cols-[2rem_1fr]",
+            "grid-cols-[2rem_1fr_1fr]",
+            "grid-cols-[2rem_1fr_1fr_1fr]",
+          ][Number(showWeight) + Number(showResult)];
           const weightLabel = logType === "weighted_bodyweight" ? "+Weight" : logType === "assisted_bodyweight" ? "Assist" : "Weight";
 
           const formatDuration = (s: number) =>
@@ -126,10 +137,25 @@ export default async function WorkoutDetailPage({ params }: { params: Promise<{ 
                     <span className="text-center">Set</span>
                     {showWeight && <span className="text-center">{weightLabel}</span>}
                     <span className="text-center">{isDuration ? "Duration" : "Reps"}</span>
+                    {showResult && <span className="text-center">Result</span>}
                   </div>
-                  {exerciseSets.map((setItem) => (
-                    <div key={setItem.id} className={`grid ${colClass} gap-2 items-center`}>
-                      <span className="text-xs font-medium text-center text-muted-foreground">{setItem.set_number}</span>
+                  {exerciseSets.map((setItem) => {
+                    const details = [
+                      setItem.rir != null ? formatRir(setItem.rir) : null,
+                      setItem.note,
+                    ].filter(Boolean).join(" · ");
+                    return (
+                    <div key={setItem.id}>
+                    <div className={`grid ${colClass} gap-2 items-center`}>
+                      <span
+                        className={cn(
+                          "text-xs font-medium text-center",
+                          setItem.tag === "warmup" ? "text-warning" : setItem.tag === "test" ? "text-primary" : "text-muted-foreground",
+                        )}
+                        title={setItem.tag ? tagLabel(setItem.tag) : undefined}
+                      >
+                        {setItem.tag ? tagShort(setItem.tag) : setItem.set_number}
+                      </span>
                       {showWeight && (
                         <span className="h-8 flex items-center justify-center text-sm border rounded-md bg-muted/30 tabular-nums">
                           {setItem.weight != null ? `${setItem.weight} ${setItem.weight_unit}` : setItem.is_bodyweight ? "BW" : "—"}
@@ -140,8 +166,16 @@ export default async function WorkoutDetailPage({ params }: { params: Promise<{ 
                           ? (setItem.duration_seconds != null ? formatDuration(setItem.duration_seconds) : "—")
                           : (setItem.reps ?? "—")}
                       </span>
+                      {showResult && (
+                        <span className="h-8 flex items-center justify-center text-sm border rounded-md bg-muted/30 tabular-nums">
+                          {setItem.result != null && setItem.result_unit ? formatResult(setItem.result, setItem.result_unit) : "—"}
+                        </span>
+                      )}
                     </div>
-                  ))}
+                    {details && <p className="pl-10 pt-0.5 text-xs text-muted-foreground">{details}</p>}
+                    </div>
+                    );
+                  })}
                 </div>
               </CardContent>
             </Card>

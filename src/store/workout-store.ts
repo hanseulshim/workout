@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { LogType, WeightUnit } from "@/types/database";
+import type { LogType, ResultUnit, SetTag, WeightUnit } from "@/types/database";
 import { toKg, type PersonalBest } from "@/lib/personal-bests";
 
 export interface ActiveSet {
@@ -12,6 +12,13 @@ export interface ActiveSet {
   isBodyweight: boolean;
   durationSeconds: string;
   completed: boolean;
+  /** Measured result in the exercise's `resultUnit`. Optional so older drafts still load. */
+  result?: string;
+  /** Reps in reserve; null/undefined = not recorded. */
+  rir?: number | null;
+  note?: string;
+  /** Null/undefined = a normal working set. */
+  tag?: SetTag | null;
 }
 
 export interface ActiveExercise {
@@ -22,6 +29,11 @@ export interface ActiveExercise {
   supersetId: string | null;
   restSeconds: number;
   notes: string;
+  /**
+   * Unit for the per-set Result column. Undefined = not decided yet this workout (it is
+   * remembered from history once personal bests load); null = result tracking is off.
+   */
+  resultUnit?: ResultUnit | null;
   /** All-time bests from previously finished sessions (baseline for PR detection; null = no history). */
   bestWeightKg: number | null;
   bestReps: number | null;
@@ -79,6 +91,7 @@ interface WorkoutStore {
   toggleSetComplete: (exerciseId: string, setId: string) => boolean;
   setExerciseRestTime: (exerciseId: string, seconds: number) => void;
   setExerciseNotes: (exerciseId: string, notes: string) => void;
+  setExerciseResultUnit: (exerciseId: string, unit: ResultUnit | null) => void;
   setSessionId: (id: string) => void;
   setDefaultWeightUnit: (unit: WeightUnit) => void;
   convertWeightUnit: (unit: WeightUnit) => void;
@@ -108,6 +121,17 @@ function parseNonNegativeFloat(value: string) {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
 }
 
+/** A finite number, possibly negative (e.g. a sit-and-reach short of the toes). */
+function parseResult(value: string | undefined) {
+  if (!value || value.trim() === "") return null;
+  const parsed = Number(value.trim());
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function hasResult(exercise: ActiveExercise, setItem: ActiveSet) {
+  return Boolean(exercise.resultUnit) && parseResult(setItem.result) !== null;
+}
+
 /** v2 drafts stored `bestWeight` in an unknown unit; assume the unit the exercise's sets use. */
 function migrateBestWeight(workout: ActiveWorkout | null | undefined): ActiveWorkout | null {
   if (!workout) return null;
@@ -131,7 +155,10 @@ const PR_EPSILON = 1e-6;
  * means no PR, so a first-ever session doesn't fire a toast on every set.
  */
 function detectPr(exercise: ActiveExercise, target: ActiveSet): string | null {
-  const others = exercise.sets.filter((setItem) => setItem.completed && setItem.id !== target.id);
+  if (target.tag === "warmup") return null;
+  const others = exercise.sets.filter(
+    (setItem) => setItem.completed && setItem.id !== target.id && setItem.tag !== "warmup",
+  );
   const maxOf = (values: Array<number | null>, baseline: number | null) =>
     values.reduce<number | null>((max, value) => (value !== null && (max === null || value > max) ? value : max), baseline);
 
@@ -223,14 +250,25 @@ export function isWorkoutDraft(value: unknown): value is WorkoutDraft {
 
 const WEIGHT_REQUIRED_LOG_TYPES: LogType[] = ["weight_reps", "weighted_bodyweight"];
 
-/** A blank weight on a weighted set means 0 — the input shows "0" as its placeholder. */
-function withDefaultWeight(logType: LogType, setItem: ActiveSet): ActiveSet {
-  return WEIGHT_REQUIRED_LOG_TYPES.includes(logType) && setItem.weight.trim() === ""
+/**
+ * A blank weight on a weighted set means 0 — the input shows "0" as its placeholder.
+ * Sets that log a result (a jump, a stretch) are left alone: they don't need a load.
+ */
+function withDefaultWeight(exercise: ActiveExercise, setItem: ActiveSet): ActiveSet {
+  return WEIGHT_REQUIRED_LOG_TYPES.includes(exercise.logType)
+    && setItem.weight.trim() === ""
+    && !hasResult(exercise, setItem)
     ? { ...setItem, weight: "0" }
     : setItem;
 }
 
-function isSetValid(logType: LogType, setItem: ActiveSet) {
+/** A logged result is enough on its own; otherwise the log type's fields are required. */
+function isSetValid(exercise: ActiveExercise, setItem: ActiveSet) {
+  if (hasResult(exercise, setItem)) return true;
+  return isLogTypeValid(exercise.logType, setItem);
+}
+
+function isLogTypeValid(logType: LogType, setItem: ActiveSet) {
   const reps = parsePositiveInt(setItem.reps);
   const weight = parseNonNegativeFloat(setItem.weight);
   const duration = parsePositiveInt(setItem.durationSeconds);
@@ -413,7 +451,7 @@ export const useWorkoutStore = create<WorkoutStore>()(
         if (!exercise || !setItem) return false;
 
         const completing = !setItem.completed;
-        if (completing && !isSetValid(exercise.logType, withDefaultWeight(exercise.logType, setItem))) {
+        if (completing && !isSetValid(exercise, withDefaultWeight(exercise, setItem))) {
           return false;
         }
 
@@ -425,7 +463,7 @@ export const useWorkoutStore = create<WorkoutStore>()(
             if (currentExercise.exerciseId !== exerciseId) return currentExercise;
 
             const found = currentExercise.sets.find((currentSet) => currentSet.id === setId);
-            const target = found && completing ? withDefaultWeight(currentExercise.logType, found) : found;
+            const target = found && completing ? withDefaultWeight(currentExercise, found) : found;
             if (completing && target) {
               const pr = detectPr(currentExercise, target);
               if (pr) nextPr = { exerciseName: currentExercise.exerciseName, value: pr };
@@ -471,6 +509,18 @@ export const useWorkoutStore = create<WorkoutStore>()(
                 ...state.activeWorkout,
                 exercises: state.activeWorkout.exercises.map((exercise) =>
                   exercise.exerciseId === exerciseId ? { ...exercise, notes } : exercise
+                ),
+              }
+            : null,
+        })),
+
+      setExerciseResultUnit: (exerciseId, unit) =>
+        set((state) => ({
+          activeWorkout: state.activeWorkout
+            ? {
+                ...state.activeWorkout,
+                exercises: state.activeWorkout.exercises.map((exercise) =>
+                  exercise.exerciseId === exerciseId ? { ...exercise, resultUnit: unit } : exercise
                 ),
               }
             : null,
@@ -557,9 +607,16 @@ export const useWorkoutStore = create<WorkoutStore>()(
               ...state.activeWorkout,
               exercises: state.activeWorkout.exercises.map((exercise) => {
                 const best = bests[exercise.exerciseId];
-                return best
-                  ? { ...exercise, bestWeightKg: best.weightKg, bestReps: best.reps, bestDuration: best.duration }
-                  : exercise;
+                if (!best) return exercise;
+                return {
+                  ...exercise,
+                  bestWeightKg: best.weightKg,
+                  bestReps: best.reps,
+                  bestDuration: best.duration,
+                  // Remember result tracking from the last time this exercise logged one,
+                  // unless it was already switched on or off during this workout.
+                  resultUnit: exercise.resultUnit === undefined ? best.resultUnit ?? undefined : exercise.resultUnit,
+                };
               }),
             },
           };

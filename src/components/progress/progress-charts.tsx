@@ -14,7 +14,9 @@ import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
 import { Trophy } from "lucide-react";
 import { useMemo } from "react";
-import { reduceBests, type PersonalBest } from "@/lib/personal-bests";
+import { reduceBests, toKg, type PersonalBest } from "@/lib/personal-bests";
+import { convertResult, formatResult, formatRir, isResultUnit, resultUnitLabel } from "@/lib/set-details";
+import type { ResultUnit, SetTag } from "@/types/database";
 
 interface SetRow {
   id: string;
@@ -23,6 +25,10 @@ interface SetRow {
   duration_seconds: number | null;
   weight_unit: string;
   completed_at: string;
+  result?: number | null;
+  result_unit?: ResultUnit | string | null;
+  rir?: number | null;
+  tag?: SetTag | null;
   workout_sessions: { started_at: string; user_id: string } | { started_at: string; user_id: string }[] | null;
 }
 
@@ -44,18 +50,58 @@ interface DayData {
   volume: number;
   maxReps: number;
   maxDuration: number;
+  /** Best result this day in the chart's result unit; null when none was logged. */
+  bestResult: number | null;
+  hasTest: boolean;
   setLabels: string[];
 }
 
-function formatSet(s: SetRow): string {
+function formatSetCore(s: SetRow): string | null {
   if (s.duration_seconds) {
     const sec = s.duration_seconds;
     return sec >= 60
       ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`
       : `${sec}s`;
   }
-  if (s.weight) return `${s.weight} ${s.weight_unit} × ${s.reps}`;
-  return `${s.reps} reps`;
+  if (s.weight) return s.reps != null ? `${s.weight} ${s.weight_unit} × ${s.reps}` : `${s.weight} ${s.weight_unit}`;
+  if (s.reps != null) return `${s.reps} reps`;
+  return null;
+}
+
+function formatSet(s: SetRow): string {
+  const parts = [
+    formatSetCore(s),
+    s.result != null && isResultUnit(s.result_unit) ? formatResult(Number(s.result), s.result_unit) : null,
+    s.rir != null ? formatRir(s.rir) : null,
+  ].filter(Boolean);
+  return `${parts.join(" · ") || "—"}${s.tag === "test" ? " (test)" : ""}`;
+}
+
+/**
+ * The number a retest is judged on, as a comparable value plus how to show a change:
+ * result first (it's what tests measure), then load, hold time, reps.
+ */
+function testMetric(s: SetRow, resultUnit: ResultUnit | null): { kind: string; value: number; format: (delta: number) => string } | null {
+  if (s.result != null && isResultUnit(s.result_unit) && resultUnit) {
+    const value = convertResult(Number(s.result), s.result_unit, resultUnit);
+    if (value !== null) {
+      return { kind: "result", value, format: (d) => (resultUnit === "rsi" ? d.toFixed(2) : `${Number(d.toFixed(1))} ${resultUnit}`) };
+    }
+  }
+  if (s.weight) {
+    return { kind: "weight", value: toKg(Number(s.weight), s.weight_unit), format: (d) => `${Number((s.weight_unit === "lbs" ? d * 2.20462 : d).toFixed(1))} ${s.weight_unit}` };
+  }
+  if (s.duration_seconds) return { kind: "duration", value: s.duration_seconds, format: (d) => `${Math.round(d)}s` };
+  if (s.reps != null) return { kind: "reps", value: s.reps, format: (d) => `${d} reps` };
+  return null;
+}
+
+function TestDot(props: { cx?: number; cy?: number; payload?: DayData }) {
+  const { cx, cy, payload } = props;
+  if (cx == null || cy == null || payload?.bestResult == null) return null;
+  return payload.hasTest
+    ? <circle cx={cx} cy={cy} r={5} fill="var(--primary)" stroke="var(--background)" strokeWidth={2} />
+    : <circle cx={cx} cy={cy} r={3} fill="var(--background)" stroke="var(--primary)" strokeWidth={2} />;
 }
 
 function SetsTooltip({ active, payload }: { active?: boolean; payload?: Array<{ payload: DayData }> }) {
@@ -71,11 +117,27 @@ function SetsTooltip({ active, payload }: { active?: boolean; payload?: Array<{ 
   );
 }
 
-export function ProgressCharts({ sets, best }: Props) {
-  const { data, allTimeMaxReps, allTimeMaxDuration, bestWeightSet, hasWeight, hasDuration } = useMemo(() => {
+export function ProgressCharts({ sets: allSets, best }: Props) {
+  const {
+    data, allTimeMaxReps, allTimeMaxDuration, bestWeightSet, hasWeight, hasDuration, hasReps,
+    resultUnit, bestResult, tests, warmupCount,
+  } = useMemo(() => {
+    // Warm-ups never feed trends or records.
+    const warmupCount = allSets.filter((s) => s.tag === "warmup").length;
+    const sets = allSets.filter((s) => s.tag !== "warmup");
     if (sets.length === 0) {
-      return { data: [], allTimeMaxReps: 0, allTimeMaxDuration: 0, bestWeightSet: null, hasWeight: false, hasDuration: false };
+      return {
+        data: [], allTimeMaxReps: 0, allTimeMaxDuration: 0, bestWeightSet: null, hasWeight: false, hasDuration: false,
+        hasReps: false, resultUnit: null, bestResult: null, tests: [], warmupCount,
+      };
     }
+
+    // Chart results in the unit used most recently; older sets in a convertible unit (in ↔ cm) are converted.
+    const resultUnit = [...sets].reverse().map((s) => s.result_unit).find(isResultUnit) ?? null;
+    const resultOf = (s: SetRow) =>
+      resultUnit && s.result != null && isResultUnit(s.result_unit)
+        ? convertResult(Number(s.result), s.result_unit, resultUnit)
+        : null;
 
     // Group by calendar day (keyed with the year so e.g. Dec 4 of different
     // years stay separate) — preserve insertion order (sets are ordered by completed_at asc)
@@ -91,9 +153,13 @@ export function ProgressCharts({ sets, best }: Props) {
       const weight = s.weight ?? 0;
       const reps = s.reps ?? 0;
       const vol = weight * reps;
+      const result = resultOf(s);
 
       if (!byDate.has(key)) {
-        byDate.set(key, { date, isoDate, maxWeight: weight, volume: vol, maxReps: reps, maxDuration: s.duration_seconds ?? 0, setLabels: [formatSet(s)] });
+        byDate.set(key, {
+          date, isoDate, maxWeight: weight, volume: vol, maxReps: reps, maxDuration: s.duration_seconds ?? 0,
+          bestResult: result, hasTest: s.tag === "test", setLabels: [formatSet(s)],
+        });
       } else {
         const existing = byDate.get(key)!;
         byDate.set(key, {
@@ -102,25 +168,57 @@ export function ProgressCharts({ sets, best }: Props) {
           volume: existing.volume + vol,
           maxReps: Math.max(existing.maxReps, reps),
           maxDuration: Math.max(existing.maxDuration, s.duration_seconds ?? 0),
+          bestResult: result === null ? existing.bestResult : Math.max(existing.bestResult ?? result, result),
+          hasTest: existing.hasTest || s.tag === "test",
           setLabels: [...existing.setLabels, formatSet(s)],
         });
       }
     }
+
+    // Each test compared with the previous test measured the same way.
+    const lastByKind = new Map<string, number>();
+    const tests = sets
+      .filter((s) => s.tag === "test")
+      .map((s) => {
+        const metric = testMetric(s, resultUnit);
+        const previous = metric ? lastByKind.get(metric.kind) : undefined;
+        if (metric) lastByKind.set(metric.kind, metric.value);
+        const delta = metric && previous !== undefined ? metric.value - previous : null;
+        return {
+          id: s.id,
+          date: format(new Date(sessionDate(s)), labelFormat),
+          label: formatSet(s).replace(/ \(test\)$/, ""),
+          change: delta === null || !metric
+            ? null
+            : Math.abs(delta) < 1e-9
+              ? "no change"
+              : `${delta > 0 ? "+" : "−"}${metric.format(Math.abs(delta))}`,
+          improved: delta !== null && delta > 1e-9,
+        };
+      })
+      .reverse();
+
+    const results = sets.map(resultOf).filter((value): value is number => value !== null);
 
     const computed = [...byDate.values()];
     const hasWeightVal = sets.some((s) => s.weight);
     const hasDurationVal = !hasWeightVal && sets.some((s) => s.duration_seconds);
     return {
       data: computed,
+      hasReps: sets.some((s) => s.reps != null && s.reps > 0),
+      resultUnit,
+      bestResult: results.length > 0 ? Math.max(...results) : null,
+      tests,
+      warmupCount,
       allTimeMaxReps: Math.max(...computed.map((d) => d.maxReps)),
       allTimeMaxDuration: Math.max(...computed.map((d) => d.maxDuration)),
       bestWeightSet: reduceBests(sets.map((setRow) => ({ ...setRow, exercise_id: "x" }))).x?.weightSet ?? null,
       hasWeight: hasWeightVal,
       hasDuration: hasDurationVal,
     };
-  }, [sets]);
+  }, [allSets]);
 
-  if (sets.length === 0) {
+  if (data.length === 0) {
     return (
       <p className="text-muted-foreground text-sm text-center py-12">
         No data yet. Log this exercise to see progress!
@@ -141,15 +239,73 @@ export function ProgressCharts({ sets, best }: Props) {
     <div className="space-y-4">
       {/* PR Badge */}
       <div className="flex gap-2 flex-wrap">
-        <Badge className="flex items-center gap-1">
-          <Trophy className="h-3 w-3" />
-          {hasWeight && weightRecord
-            ? `Best: ${weightRecord.weight} ${weightRecord.unit}${weightRecord.reps != null ? ` × ${weightRecord.reps} reps` : ""}`
-            : hasDuration
-              ? `Best hold: ${formatDuration(Math.max(best?.duration ?? 0, allTimeMaxDuration))}`
-              : `Best: ${Math.max(best?.reps ?? 0, allTimeMaxReps)} reps`}
-        </Badge>
+        {(hasWeight || hasDuration || hasReps) && (
+          <Badge className="flex items-center gap-1">
+            <Trophy className="h-3 w-3" />
+            {hasWeight && weightRecord
+              ? `Best: ${weightRecord.weight} ${weightRecord.unit}${weightRecord.reps != null ? ` × ${weightRecord.reps} reps` : ""}`
+              : hasDuration
+                ? `Best hold: ${formatDuration(Math.max(best?.duration ?? 0, allTimeMaxDuration))}`
+                : `Best: ${Math.max(best?.reps ?? 0, allTimeMaxReps)} reps`}
+          </Badge>
+        )}
+        {resultUnit && bestResult !== null && (
+          <Badge className="flex items-center gap-1">
+            <Trophy className="h-3 w-3" />
+            Best result: {formatResult(bestResult, resultUnit)}
+          </Badge>
+        )}
       </div>
+      {warmupCount > 0 && (
+        <p className="text-xs text-muted-foreground">
+          {warmupCount} warm-up set{warmupCount === 1 ? "" : "s"} left out of these charts.
+        </p>
+      )}
+
+      {/* Result Over Time */}
+      {resultUnit && bestResult !== null && (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm">Best Result per Session ({resultUnitLabel(resultUnit)})</CardTitle>
+            {tests.length > 0 && (
+              <p className="text-xs text-muted-foreground">Filled dots are test days.</p>
+            )}
+          </CardHeader>
+          <CardContent>
+            <ResponsiveContainer width="100%" height={180}>
+              <LineChart data={data} margin={{ top: 5, right: 10, left: -20, bottom: 5 }}>
+                <CartesianGrid strokeDasharray="3 3" className="opacity-20" />
+                <XAxis dataKey="date" tick={{ fontSize: 10 }} interval="preserveStartEnd" />
+                <YAxis tick={{ fontSize: 10 }} domain={["auto", "auto"]} />
+                <Tooltip content={<SetsTooltip />} />
+                <Line type="monotone" dataKey="bestResult" stroke={chartColor} strokeWidth={2} dot={<TestDot />} connectNulls />
+              </LineChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Retests */}
+      {tests.length > 0 && (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm">Test Results</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {tests.map((test) => (
+              <div key={test.id} className="flex items-baseline justify-between gap-3 text-xs">
+                <span className="w-14 shrink-0 text-muted-foreground">{test.date}</span>
+                <span className="flex-1 tabular-nums">{test.label}</span>
+                {test.change && (
+                  <span className={test.improved ? "shrink-0 font-medium text-primary" : "shrink-0 text-muted-foreground"}>
+                    {test.change}
+                  </span>
+                )}
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Max Weight Over Time */}
       {hasWeight && (
@@ -192,7 +348,7 @@ export function ProgressCharts({ sets, best }: Props) {
       )}
 
       {/* Reps Over Time (bodyweight) */}
-      {!hasWeight && !hasDuration && (
+      {!hasWeight && !hasDuration && hasReps && (
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm">Max Reps per Session</CardTitle>
