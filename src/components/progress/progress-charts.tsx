@@ -14,8 +14,9 @@ import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
 import { Trophy } from "lucide-react";
 import { useMemo } from "react";
-import { reduceBests, toKg, type PersonalBest } from "@/lib/personal-bests";
+import { reduceBests, type PersonalBest } from "@/lib/personal-bests";
 import { convertResult, formatResult, formatRir, isResultUnit, resultUnitLabel } from "@/lib/set-details";
+import { betterResult, isLowerResultBetter, summarizeTestDays } from "@/lib/test-history";
 import type { ResultUnit, SetTag } from "@/types/database";
 
 interface SetRow {
@@ -41,6 +42,8 @@ interface Props {
   sets: SetRow[];
   /** All-time bests from finished sessions; falls back to the charted sets when absent. */
   best: PersonalBest | null;
+  /** Exercise category; decides whether a smaller result (distance to the floor) is better. */
+  category?: string | null;
 }
 
 interface DayData {
@@ -77,25 +80,6 @@ function formatSet(s: SetRow): string {
   return `${parts.join(" · ") || "—"}${s.tag === "test" ? " (test)" : ""}`;
 }
 
-/**
- * The number a retest is judged on, as a comparable value plus how to show a change:
- * result first (it's what tests measure), then load, hold time, reps.
- */
-function testMetric(s: SetRow, resultUnit: ResultUnit | null): { kind: string; value: number; format: (delta: number) => string } | null {
-  if (s.result != null && isResultUnit(s.result_unit) && resultUnit) {
-    const value = convertResult(Number(s.result), s.result_unit, resultUnit);
-    if (value !== null) {
-      return { kind: "result", value, format: (d) => (resultUnit === "rsi" ? d.toFixed(2) : `${Number(d.toFixed(1))} ${resultUnit}`) };
-    }
-  }
-  if (s.weight) {
-    return { kind: "weight", value: toKg(Number(s.weight), s.weight_unit), format: (d) => `${Number((s.weight_unit === "lbs" ? d * 2.20462 : d).toFixed(1))} ${s.weight_unit}` };
-  }
-  if (s.duration_seconds) return { kind: "duration", value: s.duration_seconds, format: (d) => `${Math.round(d)}s` };
-  if (s.reps != null) return { kind: "reps", value: s.reps, format: (d) => `${d} reps` };
-  return null;
-}
-
 function TestDot(props: { cx?: number; cy?: number; payload?: DayData }) {
   const { cx, cy, payload } = props;
   if (cx == null || cy == null || payload?.bestResult == null) return null;
@@ -117,10 +101,10 @@ function SetsTooltip({ active, payload }: { active?: boolean; payload?: Array<{ 
   );
 }
 
-export function ProgressCharts({ sets: allSets, best }: Props) {
+export function ProgressCharts({ sets: allSets, best, category }: Props) {
   const {
     data, allTimeMaxReps, allTimeMaxDuration, bestWeightSet, hasWeight, hasDuration, hasReps,
-    resultUnit, bestResult, tests, warmupCount,
+    resultUnit, bestResult, lowerIsBetter, tests, warmupCount,
   } = useMemo(() => {
     // Warm-ups never feed trends or records.
     const warmupCount = allSets.filter((s) => s.tag === "warmup").length;
@@ -128,12 +112,13 @@ export function ProgressCharts({ sets: allSets, best }: Props) {
     if (sets.length === 0) {
       return {
         data: [], allTimeMaxReps: 0, allTimeMaxDuration: 0, bestWeightSet: null, hasWeight: false, hasDuration: false,
-        hasReps: false, resultUnit: null, bestResult: null, tests: [], warmupCount,
+        hasReps: false, resultUnit: null, bestResult: null, lowerIsBetter: false, tests: [], warmupCount,
       };
     }
 
     // Chart results in the unit used most recently; older sets in a convertible unit (in ↔ cm) are converted.
     const resultUnit = [...sets].reverse().map((s) => s.result_unit).find(isResultUnit) ?? null;
+    const lowerIsBetter = isLowerResultBetter(category, resultUnit);
     const resultOf = (s: SetRow) =>
       resultUnit && s.result != null && isResultUnit(s.result_unit)
         ? convertResult(Number(s.result), s.result_unit, resultUnit)
@@ -168,35 +153,25 @@ export function ProgressCharts({ sets: allSets, best }: Props) {
           volume: existing.volume + vol,
           maxReps: Math.max(existing.maxReps, reps),
           maxDuration: Math.max(existing.maxDuration, s.duration_seconds ?? 0),
-          bestResult: result === null ? existing.bestResult : Math.max(existing.bestResult ?? result, result),
+          bestResult: result === null ? existing.bestResult : betterResult(existing.bestResult ?? result, result, lowerIsBetter),
           hasTest: existing.hasTest || s.tag === "test",
           setLabels: [...existing.setLabels, formatSet(s)],
         });
       }
     }
 
-    // Each test compared with the previous test measured the same way.
-    const lastByKind = new Map<string, number>();
-    const tests = sets
-      .filter((s) => s.tag === "test")
-      .map((s) => {
-        const metric = testMetric(s, resultUnit);
-        const previous = metric ? lastByKind.get(metric.kind) : undefined;
-        if (metric) lastByKind.set(metric.kind, metric.value);
-        const delta = metric && previous !== undefined ? metric.value - previous : null;
-        return {
-          id: s.id,
-          date: format(new Date(sessionDate(s)), labelFormat),
-          label: formatSet(s).replace(/ \(test\)$/, ""),
-          change: delta === null || !metric
-            ? null
-            : Math.abs(delta) < 1e-9
-              ? "no change"
-              : `${delta > 0 ? "+" : "−"}${metric.format(Math.abs(delta))}`,
-          improved: delta !== null && delta > 1e-9,
-        };
-      })
-      .reverse();
+    // Best test of each day, compared with the previous test day.
+    const tests = summarizeTestDays(sets, {
+      dayOf: (s) => format(new Date(sessionDate(s)), "yyyy-MM-dd"),
+      resultUnit,
+      lowerIsBetter,
+    }).map(({ set, change, improved }) => ({
+      id: set.id,
+      date: format(new Date(sessionDate(set)), labelFormat),
+      label: formatSet(set).replace(/ \(test\)$/, ""),
+      change,
+      improved,
+    }));
 
     const results = sets.map(resultOf).filter((value): value is number => value !== null);
 
@@ -207,7 +182,8 @@ export function ProgressCharts({ sets: allSets, best }: Props) {
       data: computed,
       hasReps: sets.some((s) => s.reps != null && s.reps > 0),
       resultUnit,
-      bestResult: results.length > 0 ? Math.max(...results) : null,
+      bestResult: results.length > 0 ? results.reduce((a, b) => betterResult(a, b, lowerIsBetter)) : null,
+      lowerIsBetter,
       tests,
       warmupCount,
       allTimeMaxReps: Math.max(...computed.map((d) => d.maxReps)),
@@ -216,7 +192,7 @@ export function ProgressCharts({ sets: allSets, best }: Props) {
       hasWeight: hasWeightVal,
       hasDuration: hasDurationVal,
     };
-  }, [allSets]);
+  }, [allSets, category]);
 
   if (data.length === 0) {
     return (
@@ -267,8 +243,10 @@ export function ProgressCharts({ sets: allSets, best }: Props) {
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm">Best Result per Session ({resultUnitLabel(resultUnit)})</CardTitle>
-            {tests.length > 0 && (
-              <p className="text-xs text-muted-foreground">Filled dots are test days.</p>
+            {(tests.length > 0 || lowerIsBetter) && (
+              <p className="text-xs text-muted-foreground">
+                {[lowerIsBetter && "Lower is better.", tests.length > 0 && "Filled dots are test days."].filter(Boolean).join(" ")}
+              </p>
             )}
           </CardHeader>
           <CardContent>
@@ -289,7 +267,7 @@ export function ProgressCharts({ sets: allSets, best }: Props) {
       {tests.length > 0 && (
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm">Test Results</CardTitle>
+            <CardTitle className="text-sm">Best Test per Day</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
             {tests.map((test) => (

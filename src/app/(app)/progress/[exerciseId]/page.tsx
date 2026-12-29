@@ -16,7 +16,7 @@ export default async function ExerciseProgressPage({ params }: { params: Promise
 
   const { data: exercise } = await supabase
     .from("exercises")
-    .select("id, name, log_type")
+    .select("id, name, log_type, category")
     .eq("id", exerciseId)
     .single();
 
@@ -45,7 +45,7 @@ export default async function ExerciseProgressPage({ params }: { params: Promise
         <h1 className="text-xl font-bold">{exercise.name}</h1>
       </div>
       <p className="text-xs text-muted-foreground">Showing the latest 200 logged sets for readability.</p>
-      <ProgressCharts sets={sets} best={bests[exerciseId] ?? null} />
+      <ProgressCharts sets={sets} best={bests[exerciseId] ?? null} category={exercise.category} />
     </div>
   );
 }
