@@ -3,6 +3,7 @@
 import { useRef, useState, type ChangeEvent } from "react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
+import { buildRoutineIdMapByName } from "@/lib/routines/routine-filters";
 import { HevyImportPreview } from "./hevy-import-preview";
 import { HevyImportProgressCard } from "./hevy-import-progress-card";
 import { HevyImportSummaryCard } from "./hevy-import-summary-card";
@@ -118,18 +119,21 @@ export function HevyImportClient({ userId, existingExercises }: Props) {
 
       // Build routine ID map (existing + new) BEFORE importing sessions so sessions
       // can be linked to their routine via routine_id.
+      // Prefers active routines over archived ones on name collision; if only an
+      // archived routine matches, links sessions to it without unarchiving or
+      // creating a duplicate active routine on re-import.
       const routineNames = preview.routines;
-      const routineIdMap = new Map<string, string>(); // routine name → id
+      let routineIdMap = new Map<string, string>(); // routine name → id
 
       if (routineNames.length > 0) {
         const { data: existingRoutines, error: routineLookupError } = await supabase
           .from("routines")
-          .select("id, name")
+          .select("id, name, archived_at")
           .eq("user_id", userId)
           .in("name", routineNames);
 
         if (routineLookupError) throw new Error("Failed to check existing routines");
-        for (const routine of existingRoutines ?? []) routineIdMap.set(routine.name, routine.id);
+        routineIdMap = buildRoutineIdMapByName(existingRoutines ?? []);
       }
 
       let createdRoutines = 0;

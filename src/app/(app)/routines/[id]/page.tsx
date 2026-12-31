@@ -2,15 +2,18 @@ import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ChevronLeft, Pencil, Play, Calendar } from "lucide-react";
+import { Archive, ChevronLeft, Pencil, Play, Calendar } from "lucide-react";
 import { format } from "date-fns";
 import { RoutineVolumeChart } from "@/components/routines/routine-volume-chart";
+import { RoutineArchiveButton } from "@/components/routines/routine-archive-button";
 import { RoutineDeleteButton } from "@/components/routines/routine-delete-button";
 import { SessionHistoryList } from "@/components/routines/session-history-list";
 import { RoutineExportButton } from "@/components/routines/routine-export-button";
 import type { RoutineExerciseRowLike } from "@/lib/routines/export-routine";
+import { isRoutineArchived } from "@/lib/routines/routine-filters";
 export const metadata = { title: "Routine | Workout" };
 
 
@@ -23,7 +26,7 @@ export default async function RoutineDetailPage({ params }: { params: Promise<{ 
   const [{ data: routine, error: routineError }, { data: sessions, error: sessionsError }] = await Promise.all([
     supabase
       .from("routines")
-      .select(`id, name, days, routine_exercises(id, exercise_id, position, default_sets, default_reps, set_targets, superset_id, notes, rest_seconds, exercises(id, name, muscle_group, log_type))`)
+      .select(`id, name, days, archived_at, routine_exercises(id, exercise_id, position, default_sets, default_reps, set_targets, superset_id, notes, rest_seconds, exercises(id, name, muscle_group, log_type))`)
       .eq("id", id)
       .eq("user_id", user.id)
       .single(),
@@ -40,6 +43,8 @@ export default async function RoutineDetailPage({ params }: { params: Promise<{ 
   if (sessionsError) throw sessionsError;
 
   if (!routine) notFound();
+
+  const isArchived = isRoutineArchived(routine);
 
   const normalizedExercises = (routine.routine_exercises as Array<{
     exercise_id: string;
@@ -111,42 +116,59 @@ export default async function RoutineDetailPage({ params }: { params: Promise<{ 
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex items-center gap-2 min-w-0 flex-1">
-          <Link href="/routines" aria-label="Back to routines" className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "h-8 w-8 shrink-0")}>
+          <Link href="/routines" aria-label="Back to routines" className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "h-10 w-10 sm:h-8 sm:w-8 shrink-0")}>
             <ChevronLeft className="h-4 w-4" />
           </Link>
           <div className="min-w-0">
-            <h1 className="text-xl font-bold truncate">{routine.name}</h1>
+            <div className="flex items-center gap-2">
+              <h1 className="text-xl font-bold truncate">{routine.name}</h1>
+              {isArchived && <Badge variant="secondary">Archived</Badge>}
+            </div>
             <p className="text-sm text-muted-foreground">{exercises.length} exercises</p>
           </div>
         </div>
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
           <RoutineExportButton
             routineId={id}
             routineName={routine.name}
             days={routine.days}
             exercises={normalizedExercises as RoutineExerciseRowLike[]}
           />
+          <RoutineArchiveButton routineId={id} isArchived={isArchived} routineName={routine.name} />
           <RoutineDeleteButton routineId={id} />
-          <Link
-            href={`/routines/${id}/edit`}
-            aria-label="Edit routine"
-            className={cn(buttonVariants({ variant: "outline", size: "icon" }), "h-8 w-8 sm:w-auto sm:px-3")}
-          >
-            <Pencil className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline ml-1.5">Edit</span>
-          </Link>
-          <Link
-            href={`/workout/start?routine=${id}`}
-            aria-label="Start workout"
-            className={cn(buttonVariants({ size: "icon" }), "h-8 w-8 sm:w-auto sm:px-3")}
-          >
-            <Play className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline ml-1.5">Start</span>
-          </Link>
+          {!isArchived && (
+            <>
+              <Link
+                href={`/routines/${id}/edit`}
+                aria-label="Edit routine"
+                className={cn(buttonVariants({ variant: "outline", size: "icon" }), "h-11 w-11 sm:h-8 sm:w-auto sm:px-3")}
+              >
+                <Pencil className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+                <span className="hidden sm:inline ml-1.5">Edit</span>
+              </Link>
+              <Link
+                href={`/workout/start?routine=${id}`}
+                aria-label="Start workout"
+                className={cn(buttonVariants({ size: "icon" }), "h-11 w-11 sm:h-8 sm:w-auto sm:px-3")}
+              >
+                <Play className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+                <span className="hidden sm:inline ml-1.5">Start</span>
+              </Link>
+            </>
+          )}
         </div>
       </div>
+
+      {isArchived && (
+        <div className="flex items-center gap-2.5 rounded-lg border border-border bg-muted/40 px-3.5 py-2.5 text-sm text-muted-foreground">
+          <Archive className="h-4 w-4 shrink-0" />
+          <p>
+            This routine is archived. Its schedule, exercises, notes, and workout history are preserved.
+          </p>
+        </div>
+      )}
 
       {/* Volume chart */}
       {volumeBySession.length > 1 && (
@@ -177,7 +199,9 @@ export default async function RoutineDetailPage({ params }: { params: Promise<{ 
 
       {(sessions ?? []).length === 0 && (
         <p className="text-sm text-muted-foreground text-center py-6">
-          No sessions yet. Hit <strong>Start</strong> to log your first workout!
+          {isArchived
+            ? "No sessions recorded for this routine."
+            : <>No sessions yet. Hit <strong>Start</strong> to log your first workout!</>}
         </p>
       )}
 

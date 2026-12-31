@@ -92,6 +92,7 @@ export interface Database {
           created_at: string;
           updated_at: string;
           last_used_at: string | null;
+          archived_at: string | null;
         };
         Insert: {
           id?: string;
@@ -101,6 +102,7 @@ export interface Database {
           created_at?: string;
           updated_at?: string;
           last_used_at?: string | null;
+          archived_at?: string | null;
         };
         Update: Partial<Database["public"]["Tables"]["routines"]["Insert"]>;
       };

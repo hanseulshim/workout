@@ -1,6 +1,6 @@
 # migrations
 
-Ordered PostgreSQL/Supabase schema migrations (`001_initial_schema.sql` through `011_harden_progress_rpcs_and_drop_dup_index.sql`) defining the relational data model, enums, indexes, Row Level Security (RLS) policies, seed exercise library, and progress-reporting RPC functions for the workout tracker.
+Ordered PostgreSQL/Supabase schema migrations (`001_initial_schema.sql` through `014_routine_archive.sql`) defining the relational data model, enums, indexes, Row Level Security (RLS) policies, seed exercise library, and progress-reporting RPC functions for the workout tracker.
 
 ## Interface
 
@@ -27,7 +27,7 @@ Ordered PostgreSQL/Supabase schema migrations (`001_initial_schema.sql` through 
   - `log_type log_type not null default 'weight_reps'` (`[002_equipment_log_type.sql:exercises]`)
   - `gif_url text` (`[003_gif_urls.sql:exercises]`)
 
-- **`routines`** (`[001_initial_schema.sql:routines]`, `[008_routine_last_used.sql:routines]`, `[010_routine_days.sql:routines]`): User workout routine templates.
+- **`routines`** (`[001_initial_schema.sql:routines]`, `[008_routine_last_used.sql:routines]`, `[010_routine_days.sql:routines]`, `[014_routine_archive.sql:routines]`): User workout routine templates.
   - `id uuid primary key default gen_random_uuid()` (`[001_initial_schema.sql:routines]`)
   - `user_id uuid not null references auth.users(id) on delete cascade` (`[001_initial_schema.sql:routines]`)
   - `name text not null` (`[001_initial_schema.sql:routines]`)
@@ -35,6 +35,7 @@ Ordered PostgreSQL/Supabase schema migrations (`001_initial_schema.sql` through 
   - `updated_at timestamptz not null default now()` (`[001_initial_schema.sql:routines]`)
   - `last_used_at timestamptz` (`[008_routine_last_used.sql:routines]`)
   - `days int2[] not null default '{}'` (`[010_routine_days.sql:routines]`): Scheduled weekdays (`0=Sun` through `6=Sat`).
+  - `archived_at timestamptz` (`[014_routine_archive.sql:routines]`): Nullable soft-archive timestamp (`NULL` means active); covered by existing `"Routines: own rows"` RLS policy and existing per-user indexes (`routines_user_id_idx`, `idx_routines_user_last_used`).
 
 - **`routine_exercises`** (`[001_initial_schema.sql:routine_exercises]`, `[004_per_set_targets.sql:routine_exercises]`, `[005_exercise_notes.sql:routine_exercises]`, `[008_routine_last_used.sql:routine_exercises]`): Ordered exercise entries within a routine.
   - `id uuid primary key default gen_random_uuid()` (`[001_initial_schema.sql:routine_exercises]`)

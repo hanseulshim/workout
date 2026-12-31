@@ -20,6 +20,7 @@ export interface ExistingRoutine {
   id: string;
   name: string;
   days: number[];
+  archived_at?: string | null;
   routine_exercises: RoutineExerciseRow[];
 }
 

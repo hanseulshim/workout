@@ -21,6 +21,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import type { LogType, SetTarget } from "@/types/database";
 import { isSetTag } from "@/lib/set-details";
+import { splitTodayAndOtherRoutines } from "@/lib/routines/routine-filters";
 
 interface LastSet {
   exercise_id: string;
@@ -337,8 +338,7 @@ export function WorkoutStartClient({ routines, preselectedRoutine, userId, lastS
         </Button>
 
         {routines.length > 0 && (() => {
-          const todayRoutines = routines.filter((r) => r.days.includes(today));
-          const otherRoutines = routines.filter((r) => !r.days.includes(today));
+          const { todayRoutines, otherRoutines } = splitTodayAndOtherRoutines(routines, today);
 
           return (
             <div className="space-y-4">

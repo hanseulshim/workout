@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Play } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { filterActiveRoutines } from "@/lib/routines/routine-filters";
 import { cn } from "@/lib/utils";
 
 const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -13,6 +14,7 @@ interface Routine {
   name: string;
   days: number[];
   exerciseCount: number;
+  archived_at?: string | null;
 }
 
 interface Props {
@@ -22,7 +24,7 @@ interface Props {
 
 export function WeeklySchedule({ routines, today }: Props) {
   const byDay: Record<number, Routine[]> = {};
-  for (const r of routines) {
+  for (const r of filterActiveRoutines(routines)) {
     for (const d of r.days) {
       if (!byDay[d]) byDay[d] = [];
       byDay[d].push(r);

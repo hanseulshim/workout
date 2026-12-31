@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { cn } from "@/lib/utils";
 import { getTimeOfDay } from "@/lib/user-time";
 import { getUserLocalTime } from "@/lib/user-time-server";
+import { splitTodayAndOtherRoutines } from "@/lib/routines/routine-filters";
 export const metadata = { title: "Dashboard | Workout" };
 
 export default async function DashboardPage() {
@@ -31,8 +32,9 @@ export default async function DashboardPage() {
       .limit(3),
     supabase
       .from("routines")
-      .select("id, name, days")
+      .select("id, name, days, archived_at")
       .eq("user_id", user.id)
+      .is("archived_at", null)
       .order("last_used_at", { ascending: false, nullsFirst: false })
       .order("updated_at", { ascending: false }),
   ]);
@@ -40,9 +42,11 @@ export default async function DashboardPage() {
   if (workoutsError) throw workoutsError;
   if (routinesError) throw routinesError;
 
-  const routines = routinesRaw ?? [];
-  const todayRoutines = routines.filter((r) => ((r.days as number[]) ?? []).includes(today));
-  const otherRoutines = routines.filter((r) => !((r.days as number[]) ?? []).includes(today)).slice(0, 4);
+  const routines = (routinesRaw ?? []).map((r) => ({
+    ...r,
+    days: (r.days as number[]) ?? [],
+  }));
+  const { todayRoutines, otherRoutines } = splitTodayAndOtherRoutines(routines, today, 4);
 
   return (
     <div className="space-y-6">

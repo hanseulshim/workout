@@ -89,7 +89,8 @@ async function main() {
           equipment_type
         )
       )
-    `);
+    `)
+    .is("archived_at", null);
 
   if (routinesError) {
     console.error("Failed to fetch routines:", routinesError.message);

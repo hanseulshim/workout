@@ -19,6 +19,7 @@ export default async function WorkoutStartPage({
       .from("routines")
       .select("id, name, days")
       .eq("user_id", user.id)
+      .is("archived_at", null)
       .order("last_used_at", { ascending: false, nullsFirst: false })
       .order("updated_at", { ascending: false }),
     routineId
@@ -27,6 +28,7 @@ export default async function WorkoutStartPage({
           .select(`id, name, days, routine_exercises(id, exercise_id, position, default_sets, default_reps, set_targets, superset_id, rest_seconds, notes, exercises(id, name, log_type, gif_url))`)
           .eq("id", routineId)
           .eq("user_id", user.id)
+          .is("archived_at", null)
           .single()
       : Promise.resolve({ data: null }),
   ]);
@@ -43,11 +45,11 @@ export default async function WorkoutStartPage({
   };
 
   let lastSets: LastSet[] = [];
-  if (routineId) {
+  if (preselectedRoutine) {
     const { data: lastSession } = await supabase
       .from("workout_sessions")
       .select("id")
-      .eq("routine_id", routineId)
+      .eq("routine_id", preselectedRoutine.id)
       .eq("user_id", user.id)
       .not("finished_at", "is", null)
       .order("finished_at", { ascending: false })

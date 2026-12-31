@@ -35,15 +35,15 @@ export function RoutineExportButton({ routineId, routineName, days, exercises }:
     <Button
       variant="outline"
       size="icon"
-      className="h-8 w-8 sm:w-auto sm:px-3"
+      className="h-11 w-11 sm:h-8 sm:w-auto sm:px-3"
       onClick={handleExport}
       disabled={isExporting}
       aria-label="Export routine"
     >
       {isExporting ? (
-        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+        <Loader2 className="h-4 w-4 sm:h-3.5 sm:w-3.5 animate-spin" />
       ) : (
-        <Download className="h-3.5 w-3.5" />
+        <Download className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
       )}
       <span className="hidden sm:inline ml-1.5">{isExporting ? "Exporting..." : "Export"}</span>
     </Button>

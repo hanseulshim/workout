@@ -6,6 +6,11 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { RoutineListWithFilter } from "@/components/routines/routine-list-with-filter";
 import { getUserLocalTime } from "@/lib/user-time-server";
+import {
+  partitionRoutinesByArchive,
+  sortArchivedRoutines,
+  sortRoutinesByRecentActivity,
+} from "@/lib/routines/routine-filters";
 export const metadata = { title: "Routines | Workout" };
 
 export default async function RoutinesPage() {
@@ -15,23 +20,23 @@ export default async function RoutinesPage() {
 
   const { data: routinesRaw, error } = await supabase
     .from("routines")
-    .select("id, name, days, updated_at, last_used_at, routine_exercises(count)")
+    .select("id, name, days, updated_at, last_used_at, archived_at, routine_exercises(count)")
     .eq("user_id", user.id);
 
   if (error) throw error;
 
-  const routines = (routinesRaw ?? []).slice().sort((left, right) => {
-    const leftTime = left.last_used_at ?? left.updated_at;
-    const rightTime = right.last_used_at ?? right.updated_at;
-    return new Date(rightTime).getTime() - new Date(leftTime).getTime();
-  });
+  const { active: activeRaw, archived: archivedRaw } = partitionRoutinesByArchive(routinesRaw ?? []);
 
-  const listRoutines = routines.map((r) => ({
+  const toListRoutine = (r: (typeof activeRaw)[number]) => ({
     id: r.id,
     name: r.name,
     days: (r.days as number[]) ?? [],
     exerciseCount: (r.routine_exercises as unknown as { count: number }[])?.[0]?.count ?? 0,
-  }));
+    archived_at: r.archived_at,
+  });
+
+  const activeRoutines = sortRoutinesByRecentActivity(activeRaw).map(toListRoutine);
+  const archivedRoutines = sortArchivedRoutines(archivedRaw).map(toListRoutine);
 
   const { day: today } = await getUserLocalTime();
 
@@ -45,7 +50,11 @@ export default async function RoutinesPage() {
         </Link>
       </div>
 
-      <RoutineListWithFilter routines={listRoutines} today={today} />
+      <RoutineListWithFilter
+        routines={activeRoutines}
+        archivedRoutines={archivedRoutines}
+        today={today}
+      />
     </div>
   );
 }

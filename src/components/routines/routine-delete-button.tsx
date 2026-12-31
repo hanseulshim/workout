@@ -41,8 +41,8 @@ export function RoutineDeleteButton({ routineId }: { routineId: string }) {
     <AlertDialog open={open} onOpenChange={(next) => !deleting && setOpen(next)}>
       <AlertDialogTrigger
         render={
-          <Button variant="ghost" size="icon" className="h-8 w-8 sm:w-auto sm:px-3 text-destructive hover:text-destructive hover:bg-destructive/10" aria-label="Delete routine">
-            <Trash2 className="h-3.5 w-3.5" />
+          <Button variant="ghost" size="icon" className="h-11 w-11 sm:h-8 sm:w-auto sm:px-3 text-destructive hover:text-destructive hover:bg-destructive/10" aria-label="Delete routine">
+            <Trash2 className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
             <span className="hidden sm:inline ml-1.5">Delete</span>
           </Button>
         }

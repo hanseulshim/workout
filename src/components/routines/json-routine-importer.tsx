@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { saveRoutine } from "@/components/routines/routine-builder-save";
 import { createClient } from "@/lib/supabase/client";
+import { isRoutineArchived } from "@/lib/routines/routine-filters";
 import type { SelectedExercise, ExistingRoutine } from "@/components/routines/routine-builder-types";
 
 interface ParsedSet {
@@ -155,7 +156,7 @@ export function JsonRoutineImporter({ userId, resolveExercises }: Props) {
         const supabase = createClient();
         const { data: existing } = await supabase
           .from("routines")
-          .select("id, name, days, routine_exercises(exercise_id, position, default_sets, default_reps, set_targets, superset_id, notes, rest_seconds)")
+          .select("id, name, days, archived_at, routine_exercises(exercise_id, position, default_sets, default_reps, set_targets, superset_id, notes, rest_seconds)")
           .eq("id", data.routine_id)
           .eq("user_id", userId)
           .single();
@@ -311,7 +312,11 @@ export function JsonRoutineImporter({ userId, resolveExercises }: Props) {
               </div>
               {existingRoutine && (
                 <div className="rounded-md border border-primary/30 bg-primary/10 p-3 text-sm text-primary">
-                  Existing routine found — clicking <strong>Update Routine</strong> will replace its exercises and notes.
+                  {isRoutineArchived(existingRoutine) ? (
+                    <>Existing archived routine found — clicking <strong>Update Routine</strong> will replace its exercises and notes (it will remain archived).</>
+                  ) : (
+                    <>Existing routine found — clicking <strong>Update Routine</strong> will replace its exercises and notes.</>
+                  )}
                 </div>
               )}
             </CardContent>
